@@ -43,15 +43,58 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <button class="tf-btn" onClick="{{redo}}" aria-disabled="{{noRedo}}" aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)" style="{{redoStyle}}"><span style="{{redoLens}}">REDO ↷</span></button>
 <span role="status" style="min-width: 260px; font-size: 13px; font-weight: 800; letter-spacing: .08em; color: #7CFF6B">{{toast}}</span>
 <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
-<div role="menu" style="position: absolute; top: 100%; left: 70px; margin-top: 6px; z-index: 20; width: 520px; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.6)">
-<sc-for list="{{presetGroups}}" as="pg" hint-placeholder-count="3">
-<span style="font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #9A937F">{{pg.title}}</span>
-<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
-<sc-for list="{{pg.items}}" as="pr" hint-placeholder-count="6">
-<button class="tf-btn" role="menuitem" onClick="{{pr.pick}}" style="background: #141414; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 30px"><span style="{{pr.lens}}">{{pr.label}}</span></button>
+<div role="dialog" aria-label="Preset browser" style="position: absolute; top: 100%; left: 70px; margin-top: 6px; z-index: 20; width: 900px; height: 640px; box-sizing: border-box; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.6)">
+<div style="display: flex; align-items: center; gap: 10px; border-bottom: 2px solid #000; padding-bottom: 6px">
+<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200">PRESET BROWSER</span>
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #9A937F">{{pbPath}}</span>
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #9A937F; margin-left: auto">{{pbCount}}</span>
+<button class="tf-btn" onClick="{{presetMenu}}" aria-label="Close preset browser" style="background: #141414; border: 2px solid #000; border-radius: 3px; padding: 2px; width: 34px; min-height: 30px; color: #F2B200; font-weight: 800; font-size: 14px">✕</button>
+</div>
+<div style="display: flex; gap: 12px; flex: 1; min-height: 0">
+<div role="tree" aria-label="Preset folders" style="width: 240px; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; border-right: 2px solid #000; padding-right: 10px">
+<sc-for list="{{pbTree}}" as="tn" hint-placeholder-count="20">
+<button class="tf-btn" role="treeitem" aria-selected="{{tn.on}}" onClick="{{tn.pick}}" style="{{tn.style}}"><span style="color: #5A5546; font-family: monospace; white-space: pre">{{tn.branch}}</span>{{tn.label}}<span style="margin-left: auto; color: #7A7464; font-size: 12px">{{tn.n}}</span></button>
 </sc-for>
 </div>
+<div style="flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; align-content: start">
+<sc-for list="{{pbItems}}" as="pi" hint-placeholder-count="12">
+<div style="display: flex; gap: 4px">
+<button class="tf-btn" onClick="{{pi.pick}}" style="flex: 1; background: #141414; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 34px"><span style="{{pi.lens}}"><span style="flex: 1; text-align: left">{{pi.label}}</span><span style="font-size: 11px; color: #7A7464; letter-spacing: .1em">{{pi.where}}</span></span></button>
+<button class="tf-btn" onClick="{{pi.fav}}" aria-pressed="{{pi.isFav}}" aria-label="{{pi.favName}}" title="{{pi.favName}}" style="{{pi.favStyle}}">★</button>
+</div>
 </sc-for>
+<sc-if value="{{pbEmpty}}" hint-placeholder-val="{{ false }}">
+<span style="grid-column: 1 / -1; color: #7A7464; font-size: 15px; font-weight: 700; letter-spacing: .08em; padding: 24px 8px">{{pbEmptyText}}</span>
+</sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{saveOpen}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="Save preset" style="position: absolute; top: 100%; left: 420px; margin-top: 6px; z-index: 21; width: 560px; box-sizing: border-box; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.6)">
+<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; border-bottom: 2px solid #000; padding-bottom: 6px">SAVE PRESET</span>
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #9A937F">1 · NAME</span>
+<input data-save-name aria-label="Preset name" maxlength="28" value="{{saveName}}" onInput="{{saveType}}" onKeyDown="{{saveKey}}" style="background: #0B140B; color: #7CFF6B; border: 2px solid #000; border-radius: 3px; padding: 6px 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .06em; text-transform: uppercase; outline: none">
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #9A937F">2 · USER BANK</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{saveBanks}}" as="sb" hint-placeholder-count="3">
+<button class="tf-btn" onClick="{{sb.pick}}" aria-pressed="{{sb.on}}" style="background: #141414; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 32px"><span style="{{sb.lens}}">{{sb.label}}</span></button>
+</sc-for>
+</div>
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #9A937F">3 · FOLDER</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{saveCats}}" as="sc" hint-placeholder-count="9">
+<button class="tf-btn" onClick="{{sc.pick}}" aria-pressed="{{sc.on}}" style="background: #141414; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 30px"><span style="{{sc.lens}}">{{sc.label}}</span></button>
+</sc-for>
+</div>
+<span style="font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #7CFF6B">{{savePath}}</span>
+<sc-if value="{{saveExists}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; font-weight: 800; letter-spacing: .08em; color: #FFB43A">A PRESET WITH THIS NAME IS IN THAT FOLDER · SAVE WILL REPLACE IT</span>
+</sc-if>
+<div style="display: flex; gap: 6px; justify-content: flex-end">
+<button class="tf-btn" onClick="{{saveCancel}}" style="background: #141414; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 36px; min-width: 110px"><span style="{{pLens}}">CANCEL</span></button>
+<button class="tf-btn" onClick="{{saveDo}}" style="background: #141414; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 36px; min-width: 110px"><span style="{{saveLens}}">SAVE</span></button>
+</div>
 </div>
 </sc-if>
 </div>
@@ -104,8 +147,8 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <span style="font-size: 12px; font-weight: 800; color: #1C1B19; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; box-sizing: border-box">{{m.num}}</span>
 <h3 style="margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .08em">{{m.title}}</h3>
 <span style="font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #3A2C00; margin-left: auto">{{m.sub}}</span>
-<button class="tf-btn" onClick="{{m.lockFlip}}" aria-pressed="{{m.locked}}" aria-label="{{m.lockName}}" title="{{m.lockName}}" style="{{m.lockStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="{{m.shackle}}" fill="none" stroke="{{m.lockCol}}" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{m.lockCol}}"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg></button>
-<button class="tf-btn" onClick="{{m.roll}}" aria-disabled="{{m.locked}}" aria-label="{{m.diceName}}" title="{{m.diceName}}" style="{{m.diceStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="{{m.diceCol}}"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg></button>
+<sc-if value="{{m.hasLock}}" hint-placeholder-val="{{ true }}"><button class="tf-btn" onClick="{{m.lockFlip}}" aria-pressed="{{m.locked}}" aria-label="{{m.lockName}}" title="{{m.lockName}}" style="{{m.lockStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="{{m.shackle}}" fill="none" stroke="{{m.lockCol}}" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{m.lockCol}}"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg></button>
+<button class="tf-btn" onClick="{{m.roll}}" aria-pressed="{{m.diceOn}}" aria-disabled="{{m.locked}}" aria-label="{{m.diceName}}" title="{{m.diceName}}" style="{{m.diceStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="{{m.diceCol}}"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg></button></sc-if>
 <sc-if value="{{m.hasG}}" hint-placeholder-val="{{ false }}">
 <button class="tf-btn" onClick="{{m.gFlip}}" aria-pressed="{{m.gHid}}" aria-label="{{m.gName}}" title="{{m.gName}}" style="{{m.gStyle}}"><span style="{{m.gLens}}">G</span></button>
 </sc-if>
@@ -170,7 +213,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <sc-if value="{{b.hasMove}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; align-items: center; justify-content: space-between; background: #1C1B19; border-radius: 3px; padding: 2px; width: 64px; box-sizing: border-box">
 <button class="tf-btn" onClick="{{b.left}}" aria-label="{{b.leftName}}" style="background: #2E2A20; color: #F2B200; border: 1px solid #000; border-radius: 2px; width: 18px; height: 20px; padding: 0; font-weight: 800; font-size: 12px; line-height: 1">◂</button>
-<span style="color: #F2B200; font-size: 13px; font-weight: 800">{{b.slot}}</span>
+<button class="tf-btn" onClick="{{b.fxLock}}" aria-pressed="{{b.fxLocked}}" aria-label="{{b.fxLockName}}" title="{{b.fxLockName}}" style="{{b.fxLockStyle}}"><svg viewBox="0 0 20 20" width="9" height="9" aria-hidden="true"><path d="{{b.fxShackle}}" fill="none" stroke="{{b.fxLockCol}}" stroke-width="2.6" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{b.fxLockCol}}"></rect></svg>{{b.slot}}</button>
 <button class="tf-btn" onClick="{{b.right}}" aria-label="{{b.rightName}}" style="background: #2E2A20; color: #F2B200; border: 1px solid #000; border-radius: 2px; width: 18px; height: 20px; padding: 0; font-weight: 800; font-size: 12px; line-height: 1">▸</button>
 </div>
 </sc-if>
@@ -489,8 +532,8 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <span style="font-size: 12px; font-weight: 800; color: #1C1B19; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; box-sizing: border-box">{{m2.num}}</span>
 <h3 style="margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .08em">{{m2.title}}</h3>
 <span style="font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #3A2C00; margin-left: auto">{{m2.sub}}</span>
-<button class="tf-btn" onClick="{{m2.lockFlip}}" aria-pressed="{{m2.locked}}" aria-label="{{m2.lockName}}" title="{{m2.lockName}}" style="{{m2.lockStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="{{m2.shackle}}" fill="none" stroke="{{m2.lockCol}}" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{m2.lockCol}}"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg></button>
-<button class="tf-btn" onClick="{{m2.roll}}" aria-disabled="{{m2.locked}}" aria-label="{{m2.diceName}}" title="{{m2.diceName}}" style="{{m2.diceStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="{{m2.diceCol}}"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg></button>
+<sc-if value="{{m2.hasLock}}" hint-placeholder-val="{{ true }}"><button class="tf-btn" onClick="{{m2.lockFlip}}" aria-pressed="{{m2.locked}}" aria-label="{{m2.lockName}}" title="{{m2.lockName}}" style="{{m2.lockStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="{{m2.shackle}}" fill="none" stroke="{{m2.lockCol}}" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{m2.lockCol}}"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg></button>
+<button class="tf-btn" onClick="{{m2.roll}}" aria-pressed="{{m2.diceOn}}" aria-disabled="{{m2.locked}}" aria-label="{{m2.diceName}}" title="{{m2.diceName}}" style="{{m2.diceStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="{{m2.diceCol}}"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg></button></sc-if>
 <sc-if value="{{m2.hasG}}" hint-placeholder-val="{{ false }}">
 <button class="tf-btn" onClick="{{m2.gFlip}}" aria-pressed="{{m2.gHid}}" aria-label="{{m2.gName}}" title="{{m2.gName}}" style="{{m2.gStyle}}"><span style="{{m2.gLens}}">G</span></button>
 </sc-if>
@@ -557,7 +600,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <sc-if value="{{b.hasMove}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; align-items: center; justify-content: space-between; background: #1C1B19; border-radius: 3px; padding: 2px; width: 64px; box-sizing: border-box">
 <button class="tf-btn" onClick="{{b.left}}" aria-label="{{b.leftName}}" style="background: #2E2A20; color: #F2B200; border: 1px solid #000; border-radius: 2px; width: 18px; height: 20px; padding: 0; font-weight: 800; font-size: 12px; line-height: 1">◂</button>
-<span style="color: #F2B200; font-size: 13px; font-weight: 800">{{b.slot}}</span>
+<button class="tf-btn" onClick="{{b.fxLock}}" aria-pressed="{{b.fxLocked}}" aria-label="{{b.fxLockName}}" title="{{b.fxLockName}}" style="{{b.fxLockStyle}}"><svg viewBox="0 0 20 20" width="9" height="9" aria-hidden="true"><path d="{{b.fxShackle}}" fill="none" stroke="{{b.fxLockCol}}" stroke-width="2.6" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{b.fxLockCol}}"></rect></svg>{{b.slot}}</button>
 <button class="tf-btn" onClick="{{b.right}}" aria-label="{{b.rightName}}" style="background: #2E2A20; color: #F2B200; border: 1px solid #000; border-radius: 2px; width: 18px; height: 20px; padding: 0; font-weight: 800; font-size: 12px; line-height: 1">▸</button>
 </div>
 </sc-if>
@@ -1133,19 +1176,33 @@ const FILT = [
   (x) => 1 / Math.sqrt(1 + Math.pow(x, 12)), (x) => x / Math.sqrt(1 + x * x), (x) => 0.55 - 0.45 * Math.cos(2 * Math.PI * x),
 ];
 const PRESETS = [
-  ['INIT', 'BASIC', {}],
-  ['DEEP SUB', 'SUB', { subLevel: 100, midLevel: 25, cutoff: 300, drive: 5, wave: 0 }],
-  ['CLEAN SUB', 'SUB', { subLevel: 90, midLevel: 40, cutoff: 500, wave: 1, unison: 1 }],
-  ['REESE GROWL', 'GROWL', { wave: 2, unison: 7, detune: 28, cutoff: 900, res: 30, drive: 45, lfoDepth: 1.2 }],
-  ['NEURO SNARL', 'GROWL', { wave: 8, obFm: 1.6, cutoff: 1400, res: 55, fmode: 4, drive: 70, dtype: 1 }],
-  ['WOBBLE 1/8', 'GROWL', { wave: 3, cutoff: 500, res: 45, lfoDepth: 2.5, lfoDiv: 3, lfoShape: 0 }],
-  ['ACID LINE', 'LEAD', { wave: 2, unison: 1, cutoff: 400, res: 85, fenvAmt: 3, arpOn: 1 }],
-  ['PLUCK BASS', 'LEAD', { wave: 4, cutoff: 600, fenvAmt: 3.5, unison: 3 }],
-  ['HOOVER', 'LEAD', { wave: 7, unison: 7, detune: 40, chOn: 1, chMix: 50, cutoff: 3000 }],
+  ['INIT', 'Essentials', {}],
+  ['INIT SAW', 'Essentials', { wave: 2, unison: 1, cutoff: 3000 }],
+  ['INIT SQUARE', 'Essentials', { wave: 3, unison: 1, cutoff: 3000 }],
+  ['DEEP SUB', 'Bass', { subLevel: 100, midLevel: 25, cutoff: 300, drive: 5, wave: 0 }],
+  ['CLEAN SUB', 'Bass', { subLevel: 90, midLevel: 40, cutoff: 500, wave: 1, unison: 1 }],
+  ['REESE GROWL', 'Bass', { wave: 2, unison: 7, detune: 28, cutoff: 900, res: 30, drive: 45, lfoDepth: 1.2 }],
+  ['NEURO SNARL', 'Bass', { wave: 8, obFm: 1.6, cutoff: 1400, res: 55, fmode: 4, drive: 70, dtype: 1 }],
+  ['WOBBLE 1/8', 'Bass', { wave: 3, cutoff: 500, res: 45, lfoDepth: 2.5, lfoDiv: 3, lfoShape: 0 }],
+  ['HOOVER', 'Leads', { wave: 7, unison: 7, detune: 40, chOn: 1, chMix: 50, cutoff: 3000 }],
+  ['SCREAM LEAD', 'Leads', { wave: 2, unison: 5, detune: 22, cutoff: 2600, res: 40, drive: 35 }],
+  ['WARM PAD', 'Pads', { wave: 2, unison: 7, detune: 18, cutoff: 1200, chOn: 1, rvOn: 1, rvMix: 40 }],
+  ['GLASS PAD', 'Pads', { wave: 1, unison: 5, detune: 12, cutoff: 4000, rvOn: 1, rvMix: 50, phOn: 1 }],
+  ['PLUCK BASS', 'Plucks', { wave: 4, cutoff: 600, fenvAmt: 3.5, unison: 3 }],
+  ['KALIMBA', 'Plucks', { wave: 1, cutoff: 1800, fenvAmt: 2, unison: 1, dlOn: 1, dlMix: 20 }],
+  ['ORGAN KEYS', 'Keys', { wave: 3, unison: 1, cutoff: 2200, subLevel: 40 }],
+  ['E-PIANO BASS', 'Keys', { wave: 1, unison: 2, detune: 6, cutoff: 1500, chOn: 1, chMix: 30 }],
+  ['SUPER SAW', 'Synths', { wave: 5, unison: 7, detune: 35, cutoff: 5000 }],
+  ['PWM STRINGS', 'Synths', { wave: 4, unison: 4, detune: 15, cutoff: 2500, chOn: 1 }],
+  ['ACID LINE', 'Sequences', { wave: 2, unison: 1, cutoff: 400, res: 85, fenvAmt: 3, arpOn: 1 }],
+  ['ARP 16TH', 'Sequences', { wave: 3, cutoff: 900, fenvAmt: 2, arpOn: 1, dlOn: 1, dlMix: 25 }],
   ['FM METAL', 'FX', { wave: 8, obFm: 2.4, ring: 40, cutoff: 2400, crOn: 1, crBits: 8 }],
   ['DIRTY SQUARE', 'FX', { wave: 3, drive: 80, dtype: 2, cutoff: 1800, ottDepth: 70 }],
   ['SPACE DUB', 'FX', { wave: 0, dlOn: 1, dlMix: 40, dlFb: 60, rvOn: 1, rvMix: 35, phOn: 1 }],
 ];
+const FOLDERS = ['Essentials', 'Bass', 'Leads', 'Pads', 'Plucks', 'Keys', 'Synths', 'Sequences', 'FX'];
+const BANKS = ['My Sounds', 'Custom Collection', 'Imported'];
+const LIB_KEY = 'tofalos.presets.v1';
 const RSEC = { 'OSC A': ['osc'], 'A / B MIX': ['mix'], 'OSC B': ['oscb'], NOISE: ['noise'], SUB: ['sub'], 'PITCH · GLIDE': ['pitch'], DRIVE: ['drive'], FILTER: ['filter'], ARPEGGIATOR: ['arp'], LFO: ['lfo'], EFFECTS: ['fx'], 'GRAPHIC EQ': ['geq'], OUTPUT: ['out', 'out2'], LEVELS: ['meter'], SCOPE: ['scope'], 'KEY · SCALE': ['keys'] };
 // never randomized: output safety (master, ceiling, trim, limiter) and the unused 3-band EQ
 const RSKIP = new Set(['master', 'ceiling', 'trim', 'limiter', 'eqLow', 'eqMid', 'eqHigh']);
@@ -1164,7 +1221,7 @@ class Component extends DCLogic {
     const v = {};
     for (const d of DEFS) v[d[0]] = d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], d[6]) : d[3] === 'c' || d[3] === 'm' ? d[6] : !!d[6];
     this.state = {
-      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: {}, fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
+      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: {}, dice: {}, fxLocks: {}, favs: {}, recent: [], pbNode: 'all', saveOpen: false, saveName: '', saveBank: 'My Sounds', saveCat: 'Bass', fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
       amp: { dl: eP('dl', 0), at: eP('at', 30), ho: eP('ho', 60), de: eP('de', 400), su: 0.55, re: eP('re', 500), ac: 0, dc: 1, rc: 1, vel: 0, retrig: true, legato: true },
       filt: { dl: 0, ho: 0, at: eP('at', 3), de: eP('de', 300), su: 0.4, re: eP('re', 150), loop: false },
     };
@@ -1183,6 +1240,7 @@ class Component extends DCLogic {
     this.raf = requestAnimationFrame(tick);
     this.onKey = (e) => { if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return; e.preventDefault(); if (e.shiftKey || e.key.toLowerCase() === 'y') this.stepHist('redo', 'undo'); else this.stepHist('undo', 'redo'); };
     window.addEventListener('keydown', this.onKey);
+    try { const lib = JSON.parse(localStorage.getItem(LIB_KEY) || 'null'); if (lib) { this.noHist = true; this.setState({ user: lib.user || [], favs: lib.favs || {}, recent: lib.recent || [] }); this.noHist = false; } } catch (e) { /* storage unavailable */ }
   }
   // X/Y pad motion recording: REC arms, the next drag on that pad is recorded, on release it loops; PLAY stops/starts the loop
   xyPlay(now) {
@@ -1213,12 +1271,13 @@ class Component extends DCLogic {
   val(id) { const d = DEFS.find((x) => x[0] === id), p = this.state.v[id]; return d[3] === 'f' ? skewV(d[4], d[5], d[7], p) : p; }
   setV(id, x) { this.setState({ v: { ...this.state.v, [id]: x } }); }
   roll(title) { if ((this.state.locks || {})[title]) return; this.setState(this.rollPatch(title, this.state.v)); }
-  // master RANDOM: every window whose dice is on (not locked), as one undo step
-  rollAll() { let p = { v: this.state.v }; for (const t of [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS']) if (!(this.state.locks || {})[t]) p = { ...p, ...this.rollPatch(t, p.v) }; this.setState({ ...p, toast: 'RANDOM · ALL UNLOCKED WINDOWS' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
+  // master RANDOM: every window whose dice is on and that is not locked, as one undo step (all dice start off)
+  rollAll() { const on = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'].filter((t) => (this.state.dice || {})[t] && !(this.state.locks || {})[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.setState({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'TURN A WINDOW DICE ON FIRST' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
   rollPatch(title, base) {
     const R = Math.random, secs = RSEC[title] || [], v = { ...base }, up = {};
     const rnd = (d) => { const k = d[3]; return k === 'f' || k === 'k' ? R() : k === 'c' ? Math.floor(R() * d[9].length) : k === 'm' ? Math.floor(R() * (1 << d[9].length)) : R() < 0.5; };
-    for (const d of DEFS) if (secs.includes(d[2]) && !RSKIP.has(d[0])) v[d[0]] = rnd(d);
+    const fxl = this.state.fxLocks || {}, fxUnit = (id) => (id.match(/^(rvs|ott|cr|ps|cb|rm|rv|st|gt|rf|cu|dd|dl|tb|fl|dc|ch|ph)(?=[A-Z])/) || [])[1];
+    for (const d of DEFS) if (secs.includes(d[2]) && !RSKIP.has(d[0]) && !(d[2] === 'fx' && fxl[fxUnit(d[0])])) v[d[0]] = rnd(d);
     if (title === 'FX X/Y PADS') for (const pr of this.state.xy) for (const id of pr) v[id] = R();
     if (title === 'ARPEGGIATOR') { up.arpPat = this.state.arpPat.map(() => (R() < 0.7 ? 1 : 0)); up.arpAcc = this.state.arpAcc.map(() => (R() < 0.25 ? 1 : 0)); }
     if (title === 'ENVELOPES') {
@@ -1314,10 +1373,10 @@ class Component extends DCLogic {
       return { ...k, rot: 'rotate(' + (-135 + 270 * cur / (n - 1)).toFixed(1) + ' 70 70)', cap: '#F2B200', down: (ev) => { this.stepAcc = cur / (n - 1); down(ev); },
         key: (ev) => { const st = ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' ? -1 : 0; if (st) { ev.preventDefault(); this.setV(id, 1 << Math.max(0, Math.min(n - 1, cur + st))); } } }; };
     const view = (key, name) => { const fu = !!this.state[key]; return { hasView: true, full: fu, basic: !fu, viewName: name + (fu ? ': show basic view' : ': show full view'), viewStyle: 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 22px; padding: 2px; box-sizing: border-box; display: flex; flex: none; cursor: pointer; margin: -4px 0 -4px -4px' + (fu ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), viewLens: 'display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 7px; border-radius: 2px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .08em; line-height: 1; ' + (fu ? 'background: #FFB43A; color: #1C1B19; box-shadow: 0 0 6px #FFB43A99' : 'background: #2E2A20; color: #7A7464'), viewFlip: () => this.setState({ [key]: !fu }) }; };
-    const lockUI = (title) => { const lk = !!(this.state.locks || {})[title], B = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
-      return { locked: lk, lockName: (lk ? 'Unlock ' : 'Lock ') + title, diceName: lk ? title + ' is locked' : 'Randomize ' + title, lockCol: lk ? '#FFB43A' : '#7A7464', diceCol: lk ? '#4A453A' : '#F2B200',
-        shackle: lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5', lockStyle: B + 'cursor: pointer' + (lk ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: B + (lk ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer'),
-        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), [title]: !lk } }), roll: () => this.roll(title) }; };
+    const lockUI = (title) => { const lk = !!(this.state.locks || {})[title], dOn = !!(this.state.dice || {})[title], B = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
+      return { hasLock: title !== 'SCOPE' && title !== 'LEVELS', locked: lk, diceOn: dOn, lockName: (lk ? 'Unlock ' : 'Lock ') + title, diceName: lk ? title + ' is locked' : (dOn ? 'Take ' + title + ' out of RANDOM ALL' : 'Include ' + title + ' in RANDOM ALL'), lockCol: lk ? '#FFB43A' : '#7A7464', diceCol: lk ? '#4A453A' : dOn ? '#F2B200' : '#6A6352',
+        shackle: lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5', lockStyle: B + 'cursor: pointer' + (lk ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: B + (lk ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dOn && !lk ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
+        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), [title]: !lk } }), roll: () => { if (!lk) this.setState({ dice: { ...(this.state.dice || {}), [title]: !dOn } }); } }; };
     // G button: hide/show this window's graph (not on envelopes, X/Y pads, scope, or the EQ basic view)
     const G_WIN = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'LFO', 'GRAPHIC EQ'];
     const gUI = (title) => { const has = G_WIN.includes(title) && !(title === 'GRAPHIC EQ' && !this.state.geqFull), hid = has && !!(this.state.gHide || {})[title], v = view('gHide', title);
@@ -1387,7 +1446,7 @@ class Component extends DCLogic {
           const mv = (d) => () => { const o = this.state.fxOrder.slice(), j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; this.setState({ fxOrder: o }); };
           const name = { cr: 'bit-crusher', ps: 'pitch shift', cb: 'comb filter', rm: 'ring modulator', rv: 'reverb', st: 'stutter', gt: 'gate', rf: 'resonant filter', cu: 'cutter', rvs: 'reverse', dd: 'dub delay', dl: 'tempo delay', tb: 'talkbox', fl: 'vibrato/flanger', dc: 'dirty comp', ch: 'chorus', ph: 'phaser', ott: 'OTT' }[k];
           const MAIN = { gt: 'gtDepth', rf: 'rfCut', dd: 'ddFb', ott: 'ottDepth' }, ids = this.state.fxFull ? FXB[k] : [FXB[k][0], MAIN[k] || FXB[k].find((x) => typeof x === 'string' && /Mix$/.test(x))];
-          return { ...blk(ids, 64, { extra: '; border: 2px solid #1C1B19; border-radius: 4px; padding: 4px 2px 6px; background: rgba(255, 236, 160, .18); box-shadow: inset 0 0 0 1px rgba(255, 236, 160, .45)' }), hasMove: true, slot: i + 1, left: mv(-1), right: mv(1), leftName: 'Move ' + name + ' earlier in the chain', rightName: 'Move ' + name + ' later in the chain' };
+          return { ...blk(ids, 64, { extra: '; border: 2px solid #1C1B19; border-radius: 4px; padding: 4px 2px 6px; background: rgba(255, 236, 160, .18); box-shadow: inset 0 0 0 1px rgba(255, 236, 160, .45)' }), hasMove: true, slot: i + 1, left: mv(-1), right: mv(1), ...(() => { const fl = !!(this.state.fxLocks || {})[k], col = fl ? '#FFB43A' : '#7A7464'; return { fxLocked: fl, fxLockCol: col, fxShackle: fl ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5', fxLockName: (fl ? 'Unlock ' : 'Lock ') + name + ' (locked units are not randomized)', fxLockStyle: 'background: ' + (fl ? '#3A2C00' : 'transparent') + '; border: 1px solid ' + (fl ? '#FFB43A' : 'transparent') + '; border-radius: 2px; color: ' + (fl ? '#FFB43A' : '#F2B200') + '; font-size: 13px; font-weight: 800; padding: 0 2px; height: 20px; display: flex; align-items: center; gap: 2px; cursor: pointer; font-family: inherit', fxLock: () => this.setState({ fxLocks: { ...(this.state.fxLocks || {}), [k]: !fl } }) }; })(), leftName: 'Move ' + name + ' earlier in the chain', rightName: 'Move ' + name + ' later in the chain' };
         }), { body: 'display: flex; flex-wrap: wrap; gap: 10px 6px; width: 696px', ...view('fxFull', 'EFFECTS') }), A,
         stack([mod('14', 'GRAPHIC EQ', '7 BAND', '1 1 auto', this.state.geqFull ? [blk([['geqOn', 96]], 100)] : [], { isGeq: true, body: 'display: flex; flex-direction: column-reverse; gap: 8px', ...view('geqFull', 'GRAPHIC EQ') }), mod('15', 'FX X/Y PADS', this.state.xyExp ? '6 PADS' : '2 PADS', '1 1 auto', [], { isXY: true, ...view('xyFull', 'FX X/Y PADS'), ...(() => { const v = view('xyExp', 'FX X/Y PADS'); return { hasExp: true, exp: v.full, expFlip: v.viewFlip, expStyle: v.viewStyle, expLens: v.viewLens, expName: this.state.xyExp ? 'Show 2 X/Y pads' : 'Expand to 6 X/Y pads' }; })() })]), A,
         stack([mod('16', 'OUTPUT', 'LEVEL · STEREO · LIMIT', '1 1 auto', this.state.outFull ? [blk(['pan', 'stWidth', 'ceiling', 'trim'], 136), blk([['limiter', 96], ['mono', 96], ['softClip', 96], ['dcFilter', 96]], 200)] : [blk(['pan', 'stWidth'], 136, { title: 'BASIC' }), blk([['limiter', 96]], 100)], { isOutFaders: true, ...view('outFull', 'OUTPUT') }), mod('17', 'LEVELS', 'SUB · MID · OUT · L/R', '1 1 auto', [], { isMeters: true, ...view('lvlFull', 'LEVELS') })]), G,
@@ -1611,11 +1670,44 @@ class Component extends DCLogic {
       lens: lensCss(!!on && i < nSteps, 12) + (i < nSteps ? '' : '; opacity: .35'), accLens: lensCss(!!st.arpAcc[i], 11) + '; min-height: 16px; background: ' + (st.arpAcc[i] ? '#FF5A2A' : '#2E2A20'), dome: domeCss(i === curStep),
       pick: () => { const p = self.state.arpPat.slice(); p[i] = p[i] ? 0 : 1; self.setState({ arpPat: p }); }, pickAcc: () => { const p = self.state.arpAcc.slice(); p[i] = p[i] ? 0 : 1; self.setState({ arpAcc: p }); } }));
     // presets
-    const allP = PRESETS.map((p) => ({ name: p[0], cat: p[1], v: presetV(p[2]) })).concat(st.user.map((u) => ({ name: u.name, cat: 'USER', v: u.v })));
+    const allP = PRESETS.map((p) => ({ name: p[0], cat: p[1], bank: '', v: presetV(p[2]) })).concat(st.user.map((u) => ({ name: u.name, cat: u.cat || 'Bass', bank: u.bank || 'My Sounds', v: u.v })));
+    const pKey = (p) => (p.bank ? 'U/' + p.bank + '/' : 'F/') + p.cat + '/' + p.name;
+    // user presets, favourites and recent list are kept in the web view's storage
+    const persist = (patch) => { self.setState(patch); try { const n = { ...self.state, ...patch }; localStorage.setItem(LIB_KEY, JSON.stringify({ user: n.user, favs: n.favs, recent: n.recent })); } catch (e) { /* storage unavailable */ } };
     const say = (t) => { self.setState({ toast: t }); clearTimeout(self.tt); self.tt = setTimeout(() => self.setState({ toast: '' }), 2600); };
-    const load = (i) => { const n = allP.length, j = ((i % n) + n) % n; self.setState({ preset: j, v: { ...allP[j].v }, menuOpen: false }); say('LOADED ' + allP[j].name); };
-    const cats = []; allP.forEach((p, i) => { let g = cats.find((c2) => c2.title === p.cat); if (!g) { g = { title: p.cat, items: [] }; cats.push(g); } g.items.push({ label: p.name, lens: lensCss(i === st.preset, 13), pick: () => load(i) }); });
-    const presetName = String(st.preset + 1).padStart(2, '0') + ' · ' + allP[st.preset].cat + ' · ' + allP[st.preset].name;
+    const load = (i, keep) => { const n = allP.length, j = ((i % n) + n) % n, k = pKey(allP[j]); self.setState({ preset: j, v: { ...allP[j].v }, menuOpen: !!keep }); persist({ recent: [k, ...(self.state.recent || []).filter((x) => x !== k)].slice(0, 16) }); say('LOADED ' + allP[j].name); };
+    const cur = allP[Math.min(st.preset, allP.length - 1)];
+    const presetName = String(st.preset + 1).padStart(2, '0') + ' · ' + (cur.bank ? 'USER · ' : '') + cur.cat.toUpperCase() + ' · ' + cur.name;
+    // PRESET BROWSER: ALL / FACTORY (9 folders) / USER BANKS (3) / EXPANSIONS / FAVORITES / RECENT
+    const pb = (() => {
+      const favs = st.favs || {}, rec = st.recent || [], node = st.pbNode || 'all', idx = allP.map((p, i) => i);
+      const inNode = (nd) => nd === 'all' ? idx : nd === 'f' ? idx.filter((i) => !allP[i].bank) : nd.startsWith('f:') ? idx.filter((i) => !allP[i].bank && allP[i].cat === nd.slice(2))
+        : nd === 'u' ? idx.filter((i) => allP[i].bank) : nd.startsWith('u:') ? idx.filter((i) => allP[i].bank === nd.slice(2)) : nd === 'fav' ? idx.filter((i) => favs[pKey(allP[i])])
+        : nd === 'rec' ? rec.map((k) => idx.find((i) => pKey(allP[i]) === k)).filter((i) => i !== undefined) : [];
+      const T = [['all', 'ALL PRESETS', '', 0], ['f', 'FACTORY', '├─ ', 0], ...FOLDERS.map((f, i) => ['f:' + f, f, i === FOLDERS.length - 1 ? '│  └─ ' : '│  ├─ ', 1]),
+        ['u', 'USER BANKS', '├─ ', 0], ...BANKS.map((b, i) => ['u:' + b, b, i === BANKS.length - 1 ? '│  └─ ' : '│  ├─ ', 1]), ['exp', 'EXPANSIONS', '├─ ', 0], ['fav', 'FAVORITES', '├─ ', 0], ['rec', 'RECENT', '└─ ', 0]];
+      const pbTree = T.map(([k, label, branch, d]) => { const on = k === node;
+        return { on, label: d ? label : label, branch, n: k === 'exp' ? '' : String(inNode(k).length), pick: () => self.setState({ pbNode: k }),
+          style: 'display: flex; align-items: center; gap: 2px; background: ' + (on ? '#2E2A20' : 'transparent') + '; border: 1px solid ' + (on ? '#F2B200' : 'transparent') + '; border-radius: 2px; padding: 3px 6px; cursor: pointer; text-align: left; font-family: inherit; font-size: ' + (d ? 14 : 15) + 'px; font-weight: ' + (d ? 700 : 800) + '; letter-spacing: .06em; color: ' + (on ? '#F2B200' : d ? '#C9C2AC' : '#E8E1C8') }; });
+      const list = inNode(node);
+      const pbItems = list.map((i) => { const p = allP[i], k = pKey(p), fv = !!favs[k];
+        return { label: p.name, where: (p.bank ? p.bank + ' / ' : '') + p.cat.toUpperCase(), lens: lensCss(i === st.preset, 14) + '; justify-content: space-between; gap: 8px; padding: 0 8px', pick: () => load(i, true), isFav: fv,
+          favName: (fv ? 'Remove ' : 'Add ') + p.name + (fv ? ' from favorites' : ' to favorites'), fav: () => persist({ favs: { ...favs, [k]: !fv } }),
+          favStyle: 'background: #141414; border: 2px solid #000; border-radius: 3px; width: 34px; min-height: 34px; padding: 0; cursor: pointer; font-size: 16px; color: ' + (fv ? '#F2B200' : '#4A453A') + (fv ? '; text-shadow: 0 0 6px #F2B20099' : '') }; });
+      const nm = T.find((t) => t[0] === node);
+      return { pbTree, pbItems, pbEmpty: !list.length, pbPath: node.startsWith('f:') ? 'FACTORY / ' + node.slice(2).toUpperCase() : node.startsWith('u:') ? 'USER BANKS / ' + node.slice(2).toUpperCase() : nm[1], pbCount: list.length + ' PRESET' + (list.length === 1 ? '' : 'S'),
+        pbEmptyText: node === 'exp' ? 'NO EXPANSIONS INSTALLED' : node === 'fav' ? 'NO FAVORITES YET · CLICK ★ ON A PRESET' : node === 'rec' ? 'NOTHING LOADED YET' : node.startsWith('u') ? 'EMPTY · USE SAVE TO STORE A PRESET HERE' : 'EMPTY' };
+    })();
+    // SAVE: name, user bank, folder
+    const sv = (() => { const nm = (st.saveName || '').trim().toUpperCase(), ex = !!nm && st.user.some((u) => u.name === nm && (u.bank || 'My Sounds') === st.saveBank && (u.cat || 'Bass') === st.saveCat);
+      const doSave = () => { const s2 = self.state, name = (s2.saveName || '').trim().toUpperCase(); if (!name) { say('TYPE A NAME FIRST'); return; }
+        const rest = s2.user.filter((u) => !(u.name === name && (u.bank || 'My Sounds') === s2.saveBank && (u.cat || 'Bass') === s2.saveCat)), user = [...rest, { name, bank: s2.saveBank, cat: s2.saveCat, v: { ...s2.v } }];
+        persist({ user, saveOpen: false, preset: PRESETS.length + user.length - 1, pbNode: 'u:' + s2.saveBank }); say('SAVED · ' + s2.saveBank.toUpperCase() + ' / ' + s2.saveCat.toUpperCase() + ' / ' + name); };
+      return { saveOpen: !!st.saveOpen, saveName: st.saveName || '', saveExists: ex, savePath: 'USER BANKS / ' + st.saveBank.toUpperCase() + ' / ' + st.saveCat.toUpperCase() + ' / ' + (nm || '…'),
+        saveBanks: BANKS.map((b) => ({ label: b.toUpperCase(), on: b === st.saveBank, lens: lensCss(b === st.saveBank, 13), pick: () => self.setState({ saveBank: b }) })),
+        saveCats: FOLDERS.map((f) => ({ label: f.toUpperCase(), on: f === st.saveCat, lens: lensCss(f === st.saveCat, 13), pick: () => self.setState({ saveCat: f }) })),
+        saveType: (e) => self.setState({ saveName: e.target.value }), saveKey: (e) => { e.stopPropagation(); if (e.key === 'Enter') doSave(); if (e.key === 'Escape') self.setState({ saveOpen: false }); },
+        saveCancel: () => self.setState({ saveOpen: false }), saveDo: doSave, saveLens: lensCss(!!nm, 15) }; })();
     // graphic EQ
     // EQ: 7 bell bands, each with freq / gain / Q, edited on the graph (click dot = select, click graph = freq, drag up/down = gain, left/right = Q)
     const EW = 406, EH = 150, L20 = Math.log2(20), LR = Math.log2(20000) - L20, ex = (f) => (Math.log2(f) - L20) / LR * EW, ey = (db) => 75 - db * 5;
@@ -1657,9 +1749,9 @@ class Component extends DCLogic {
       envPts: pts.map((p) => (+p[0]).toFixed(1) + ',' + p[1]).join(' '),
       lb: { dl: amp ? mid(0) : -50, at: mid(1), ho: amp ? mid(2) : -50, de: mid(3), su: mid(4), re: mid(5) },
       head: { x: hx.toFixed(1), y: Y(L.lvl), r: L.seg < 0 ? 0 : 11 }, d, moveEnv, faders, envKnobs, envSide, eknob, envMeter: meter(playing ? L.lvl * (amp ? 1 : 1) : 0, 12, false, 84, 12),
-      scopeGrid, trace, harm, harmSub, vec, hMeters, outFaders, outCtls, meterCtls, scopeCtls, mb, peakLeds, xf, xyPads, kb, arpSteps, geqCurve, geqFill, geqFaders, geqNodes, geqMove, geqBgDown, geqRead, geqQBand, th: THEMES[st.uiTheme || 'dark'], uiZoom: String(st.uiSize || 1), sizeNow: Math.round((st.uiSize || 1) * 100) + '%', setOpen: !!st.setOpen, setFlip: () => this.setState({ setOpen: !this.state.setOpen, menuOpen: false }), setCol: st.setOpen ? '#FFB43A' : '#F2B200', setRing: st.setOpen ? 'box-shadow: 0 0 0 2px #FFB43A66 inset' : '', rsz: this.resizers(), themeBtns: ['dark', 'light'].map((k) => ({ label: k.toUpperCase(), on: (st.uiTheme || 'dark') === k, lens: lensCss((st.uiTheme || 'dark') === k, 13), pick: () => this.setState({ uiTheme: k }) })), sizeBtns: [0.5, 0.75, 1, 1.25, 1.5].map((z) => ({ label: Math.round(z * 100) + '%', aria: 'Interface size ' + Math.round(z * 100) + ' percent', on: Math.abs((st.uiSize || 1) - z) < 0.005, lens: lensCss(Math.abs((st.uiSize || 1) - z) < 0.005, 13), pick: () => this.setState({ uiSize: z }) })), rollAll: () => this.rollAll(), rLens: lensCss(false, 16) + '; color: #F2B200; gap: 8px; padding: 0 12px', presetGroups: cats, presetName, menuOpen: st.menuOpen, toast: st.toast, pLens: lensCss(false, 16) + '; color: #F2B200', pNameLens: lensCss(st.menuOpen, 16) + (st.menuOpen ? '' : '; color: #F2B200'),
-      presetPrev: () => load(st.preset - 1), presetNext: () => load(st.preset + 1), presetMenu: () => self.setState({ menuOpen: !self.state.menuOpen }),
-      presetSave: () => { const n = self.state.user.length + 1, name = 'USER ' + String(n).padStart(2, '0'); self.setState({ user: [...self.state.user, { name, v: { ...self.state.v } }], preset: PRESETS.length + n - 1 }); say('SAVED AS ' + name); },
+      scopeGrid, trace, harm, harmSub, vec, hMeters, outFaders, outCtls, meterCtls, scopeCtls, mb, peakLeds, xf, xyPads, kb, arpSteps, geqCurve, geqFill, geqFaders, geqNodes, geqMove, geqBgDown, geqRead, geqQBand, th: THEMES[st.uiTheme || 'dark'], uiZoom: String(st.uiSize || 1), sizeNow: Math.round((st.uiSize || 1) * 100) + '%', setOpen: !!st.setOpen, setFlip: () => this.setState({ setOpen: !this.state.setOpen, menuOpen: false }), setCol: st.setOpen ? '#FFB43A' : '#F2B200', setRing: st.setOpen ? 'box-shadow: 0 0 0 2px #FFB43A66 inset' : '', rsz: this.resizers(), themeBtns: ['dark', 'light'].map((k) => ({ label: k.toUpperCase(), on: (st.uiTheme || 'dark') === k, lens: lensCss((st.uiTheme || 'dark') === k, 13), pick: () => this.setState({ uiTheme: k }) })), sizeBtns: [0.5, 0.75, 1, 1.25, 1.5].map((z) => ({ label: Math.round(z * 100) + '%', aria: 'Interface size ' + Math.round(z * 100) + ' percent', on: Math.abs((st.uiSize || 1) - z) < 0.005, lens: lensCss(Math.abs((st.uiSize || 1) - z) < 0.005, 13), pick: () => this.setState({ uiSize: z }) })), rollAll: () => this.rollAll(), rLens: lensCss(false, 16) + '; color: #F2B200; gap: 8px; padding: 0 12px', presetName, menuOpen: st.menuOpen, toast: st.toast, pLens: lensCss(false, 16) + '; color: #F2B200', pNameLens: lensCss(st.menuOpen, 16) + (st.menuOpen ? '' : '; color: #F2B200'),
+      presetPrev: () => load(st.preset - 1), presetNext: () => load(st.preset + 1), presetMenu: () => self.setState({ menuOpen: !self.state.menuOpen, saveOpen: false }), ...pb, ...sv,
+      presetSave: () => { const c0 = allP[st.preset]; self.setState({ saveOpen: !self.state.saveOpen, menuOpen: false, saveName: c0.bank ? c0.name : '', saveBank: c0.bank || self.state.saveBank, saveCat: c0.cat }); setTimeout(() => { const el = document.querySelector('[data-save-name]'); if (el) { el.value = self.state.saveName; el.focus(); el.select(); } }, 30); },
       ...(() => { const h = this.hist || { undo: [], redo: [] }, bs = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 84px; ', ln = (on) => 'display: flex; align-items: center; justify-content: center; height: 100%; min-height: 32px; border-radius: 2px; font-size: 14px; font-weight: 800; letter-spacing: .08em; ' + (on ? 'background: #2E2A20; color: #F2B200' : 'background: #23211C; color: #5A5548');
         return { undo: () => this.stepHist('undo', 'redo'), redo: () => this.stepHist('redo', 'undo'), noUndo: !h.undo.length, noRedo: !h.redo.length,
           undoStyle: bs + (h.undo.length ? 'cursor: pointer' : 'cursor: default'), redoStyle: bs + (h.redo.length ? 'cursor: pointer' : 'cursor: default'), undoLens: ln(h.undo.length), redoLens: ln(h.redo.length) }; })(),
