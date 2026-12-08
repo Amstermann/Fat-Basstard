@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <array>
+#include "TofalosFx.h"
 
 namespace tofalos {
 
@@ -23,6 +24,7 @@ enum class LfoShape { Sine, Triangle, Square, SawDown, SawUp, SampleHold, Smooth
 enum class GlideCurve { Exp, Lin };
 
 struct Params {
+    FxParams fx;   // effects rack, applied after the engine by the processor
     // sub layer
     float subLevel = 0.85f; int subOct = 0;
     // mid oscillators

@@ -7,11 +7,11 @@
 
 namespace tofalos {
 
-enum class Section { Osc, OscB, Sub, Filter, Drive, AmpEnv, FiltEnv, Pitch, Lfo, Master, Count };
+enum class Section { Osc, OscB, Sub, Filter, Drive, AmpEnv, FiltEnv, Pitch, Lfo, Master, Fx, Count };
 
 inline const char* sectionName(Section s) {
     static const char* n[] = { "Oscillator", "Osc B + Extras", "Sub", "Filter", "Drive", "Amp Envelope",
-                               "Filter Envelope", "Pitch + Glide", "LFO", "Output" };
+                               "Filter Envelope", "Pitch + Glide", "LFO", "Output", "Effects" };
     return n[(int)s];
 }
 
@@ -107,6 +107,78 @@ inline const std::vector<ParamDef>& paramTable() {
         // output
         { "midLevel", "Mid level", S::Master, K::Float, 0, 100, 60, 1, -1, {}, " %", [](Params& p, float v) { p.midLevel = v / 100.f; } },
         { "master", "Master", S::Master, K::Float, 0, 100, 70, 1, -1, {}, " %", [](Params& p, float v) { p.master = v / 100.f; } },
+        // effects (order set from the UI)
+        { "crOn", "Bit-crush", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kCrush] = v > 0.5f; } },
+        { "crBits", "Bits", S::Fx, K::Float, 1, 16, 12, 0.01f, -1, {}, "", [](Params& p, float v) { p.fx.crBits = v; } },
+        { "crRate", "Sample", S::Fx, K::Float, 1, 48, 48, 0.01f, 12, {}, " kHz", [](Params& p, float v) { p.fx.crRateKHz = v; } },
+        { "crMix", "Cr mix", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.crMix = v * 0.01f; } },
+        { "psOn", "P-shift", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kPShift] = v > 0.5f; } },
+        { "psSemi", "Semi", S::Fx, K::Float, -24, 24, 12, 1, -1, {}, " st", [](Params& p, float v) { p.fx.psSemi = v; } },
+        { "psFine", "Fine", S::Fx, K::Float, -100, 100, 0, 0.01f, -1, {}, " ct", [](Params& p, float v) { p.fx.psFine = v; } },
+        { "psMix", "PS mix", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.psMix = v * 0.01f; } },
+        { "cbOn", "Comb", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kComb] = v > 0.5f; } },
+        { "cbFreq", "Comb freq", S::Fx, K::Float, 20, 5000, 440, 0.01f, 400, {}, " Hz", [](Params& p, float v) { p.fx.cbFreq = v; } },
+        { "cbFb", "Cb feedbk", S::Fx, K::Float, -95, 95, 60, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.cbFb = v * 0.01f; } },
+        { "cbMix", "Cb mix", S::Fx, K::Float, 0, 100, 40, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.cbMix = v * 0.01f; } },
+        { "rmOn", "Ring mod", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kRing] = v > 0.5f; } },
+        { "rmFreq", "Rm freq", S::Fx, K::Float, 1, 5000, 220, 0.01f, 200, {}, " Hz", [](Params& p, float v) { p.fx.rmFreq = v; } },
+        { "rmSpread", "Spread", S::Fx, K::Float, 0, 100, 20, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rmSpread = v * 0.01f; } },
+        { "rmMix", "Rm mix", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rmMix = v * 0.01f; } },
+        { "rvOn", "Reverb", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kReverb] = v > 0.5f; } },
+        { "rvSize", "Size", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rvSize = v * 0.01f; } },
+        { "rvDamp", "Damp", S::Fx, K::Float, 0, 100, 40, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rvDamp = v * 0.01f; } },
+        { "rvMix", "Rev mix", S::Fx, K::Float, 0, 100, 15, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rvMix = v * 0.01f; } },
+        { "stOn", "Stutter", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kStutter] = v > 0.5f; } },
+        { "stRate", "St rate", S::Fx, K::Float, 0, 1, 0.5f, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.stRate = v; } },
+        { "stRep", "Repeats", S::Fx, K::Float, 1, 16, 4, 1, -1, {}, "", [](Params& p, float v) { p.fx.stRep = v; } },
+        { "stMix", "St mix", S::Fx, K::Float, 0, 100, 100, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.stMix = v * 0.01f; } },
+        { "gtOn", "Gate", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kGate] = v > 0.5f; } },
+        { "gtRate", "Gate rate", S::Fx, K::Float, 0, 1, 0.5f, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.gtRate = v; } },
+        { "gtDepth", "Gate depth", S::Fx, K::Float, 0, 100, 100, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.gtDepth = v * 0.01f; } },
+        { "gtAtk", "Smooth", S::Fx, K::Float, 0, 100, 10, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.gtSmooth = v * 0.01f; } },
+        { "rfOn", "Res filter", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kResFilter] = v > 0.5f; } },
+        { "rfType", "Filter type", S::Fx, K::Float, 0, 1, 0, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.rfType = v; } },
+        { "rfCut", "Res cutoff", S::Fx, K::Float, 20, 18000, 2000, 0.01f, 800, {}, " Hz", [](Params& p, float v) { p.fx.rfCut = v; } },
+        { "rfRes", "Reso", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rfRes = v * 0.01f; } },
+        { "cuOn", "Cutter", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kCutter] = v > 0.5f; } },
+        { "cuRate", "Cut rate", S::Fx, K::Float, 0, 1, 0.66f, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.cuRate = v; } },
+        { "cuDuty", "Length", S::Fx, K::Float, 5, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.cuDuty = v * 0.01f; } },
+        { "cuMix", "Cu mix", S::Fx, K::Float, 0, 100, 100, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.cuMix = v * 0.01f; } },
+        { "rvsOn", "Reverse", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kReverse] = v > 0.5f; } },
+        { "rvsLen", "Rvs length", S::Fx, K::Float, 0, 1, 0.5f, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.rvsLen = v; } },
+        { "rvsFade", "Fade", S::Fx, K::Float, 0, 100, 20, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rvsFade = v * 0.01f; } },
+        { "rvsMix", "Rvs mix", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.rvsMix = v * 0.01f; } },
+        { "ddOn", "Dub delay", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kDubDelay] = v > 0.5f; } },
+        { "ddTime", "Dub time", S::Fx, K::Float, 0, 1, 0.5f, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.ddTime = v; } },
+        { "ddFb", "Dub feedbk", S::Fx, K::Float, 0, 110, 70, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.ddFb = v * 0.01f; } },
+        { "ddTone", "Tone", S::Fx, K::Float, 200, 8000, 1500, 0.01f, 1500, {}, " Hz", [](Params& p, float v) { p.fx.ddTone = v; } },
+        { "dlOn", "Tempo dly", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kTempoDelay] = v > 0.5f; } },
+        { "dlDiv", "Dly time", S::Fx, K::Float, 0, 1, 0.4545f, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.dlDiv = v; } },
+        { "dlFb", "Dly feedbk", S::Fx, K::Float, 0, 95, 35, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.dlFb = v * 0.01f; } },
+        { "dlMix", "Dly mix", S::Fx, K::Float, 0, 100, 20, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.dlMix = v * 0.01f; } },
+        { "tbOn", "Talkbox", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kTalkbox] = v > 0.5f; } },
+        { "tbVowel", "Vowel", S::Fx, K::Float, 0, 1, 0, 0.0001f, -1, {}, "", [](Params& p, float v) { p.fx.tbVowel = v; } },
+        { "tbShift", "Formant", S::Fx, K::Float, -12, 12, 0, 0.01f, -1, {}, " st", [](Params& p, float v) { p.fx.tbShift = v; } },
+        { "tbMix", "Tb mix", S::Fx, K::Float, 0, 100, 70, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.tbMix = v * 0.01f; } },
+        { "flOn", "Vib/Flang", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kFlanger] = v > 0.5f; } },
+        { "flRate", "Fl rate", S::Fx, K::Float, 0.05f, 8, 0.3f, 0.01f, 1, {}, " Hz", [](Params& p, float v) { p.fx.flRate = v; } },
+        { "flFb", "Fl feedbk", S::Fx, K::Float, 0, 95, 40, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.flFb = v * 0.01f; } },
+        { "flMix", "Fl mix", S::Fx, K::Float, 0, 100, 35, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.flMix = v * 0.01f; } },
+        { "dcOn", "Dirty comp", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kDirtyComp] = v > 0.5f; } },
+        { "dcDrive", "Dc drive", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.dcDrive = v * 0.01f; } },
+        { "dcSquash", "Squash", S::Fx, K::Float, 0, 100, 60, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.dcSquash = v * 0.01f; } },
+        { "dcMix", "Dc mix", S::Fx, K::Float, 0, 100, 60, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.dcMix = v * 0.01f; } },
+        { "chOn", "Chorus", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kChorus] = v > 0.5f; } },
+        { "chRate", "Ch rate", S::Fx, K::Float, 0.05f, 5, 0.6f, 0.01f, 1, {}, " Hz", [](Params& p, float v) { p.fx.chRate = v; } },
+        { "chDepth", "Ch depth", S::Fx, K::Float, 0, 100, 35, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.chDepth = v * 0.01f; } },
+        { "chMix", "Ch mix", S::Fx, K::Float, 0, 100, 30, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.chMix = v * 0.01f; } },
+        { "phOn", "Phaser", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kPhaser] = v > 0.5f; } },
+        { "phRate", "Ph rate", S::Fx, K::Float, 0.05f, 8, 0.5f, 0.01f, 1, {}, " Hz", [](Params& p, float v) { p.fx.phRate = v; } },
+        { "phDepth", "Ph depth", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.phDepth = v * 0.01f; } },
+        { "phMix", "Ph mix", S::Fx, K::Float, 0, 100, 40, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.phMix = v * 0.01f; } },
+        { "ottOn", "OTT", S::Fx, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kOtt] = v > 0.5f; } },
+        { "ottDepth", "OTT depth", S::Fx, K::Float, 0, 100, 40, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.ottDepth = v * 0.01f; } },
+        { "ottTime", "OTT time", S::Fx, K::Float, 0, 100, 50, 0.01f, -1, {}, " %", [](Params& p, float v) { p.fx.ottTime = v * 0.01f; } },
     };
     return t;
 }

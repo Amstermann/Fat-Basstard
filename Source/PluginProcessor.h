@@ -7,7 +7,7 @@ class TofalosProcessor : public juce::AudioProcessor {
 public:
     TofalosProcessor();
 
-    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); previewMidi.reset(sampleRate); }
+    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); fx.prepare((float)sampleRate); previewMidi.reset(sampleRate); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
@@ -38,10 +38,15 @@ public:
     // Web UI: window scale (design width 3100 px = 1.0), saved with the session; notes played from the UI.
     std::atomic<float> uiScale { 0.5f };
     juce::MidiMessageCollector previewMidi;
+    // Effects chain order, as the UI's short keys (cr, ps, ... ott); saved with the session.
+    void setFxOrder(const juce::StringArray& keys);
+    juce::StringArray getFxOrder() const;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     tofalos::Engine engine;
+    tofalos::FxRack fx;
+    std::array<std::atomic<int>, tofalos::kFxCount> fxOrder;   // unit per chain slot
     std::vector<std::atomic<float>*> raw;   // same order as paramTable()
     void handleMidi(const juce::MidiMessage&);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TofalosProcessor)

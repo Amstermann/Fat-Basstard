@@ -26,6 +26,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
             juce::DynamicObject::Ptr o = new juce::DynamicObject();
             o->setProperty("params", allParams());
             o->setProperty("scale", (double)proc.uiScale.load());
+            { juce::Array<juce::var> ord; for (const auto& k : proc.getFxOrder()) ord.add(k); o->setProperty("fxOrder", ord); }
             pageReady = true;
             done(juce::var(o.get()));
         })
@@ -45,6 +46,10 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
                 setSize(w, h);
                 sizingFromPage = false;
             }
+            done({});
+        })
+        .withNativeFunction("setFxOrder", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            if (!args.isEmpty() && args[0].isArray()) { juce::StringArray k; for (const auto& v : *args[0].getArray()) k.add(v.toString()); proc.setFxOrder(k); }
             done({});
         })
         .withNativeFunction("note", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {

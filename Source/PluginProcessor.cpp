@@ -31,6 +31,19 @@ TofalosProcessor::TofalosProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "TOFALOS", createLayout()) {
     for (const auto& d : paramTable()) raw.push_back(apvts.getRawParameterValue(d.id));
+    for (int i = 0; i < tofalos::kFxCount; ++i) fxOrder[(size_t)i] = i;
+}
+
+void TofalosProcessor::setFxOrder(const juce::StringArray& keys) {
+    std::array<int, tofalos::kFxCount> o; int n = 0; bool used[tofalos::kFxCount] = {};
+    for (const auto& k : keys) for (int u = 0; u < tofalos::kFxCount; ++u)
+        if (!used[u] && k == tofalos::fxKey(u) && n < tofalos::kFxCount) { o[(size_t)n++] = u; used[u] = true; }
+    for (int u = 0; u < tofalos::kFxCount; ++u) if (!used[u]) o[(size_t)n++] = u;   // anything missing keeps its place at the end
+    for (int i = 0; i < tofalos::kFxCount; ++i) fxOrder[(size_t)i] = o[(size_t)i];
+}
+
+juce::StringArray TofalosProcessor::getFxOrder() const {
+    juce::StringArray k; for (const auto& u : fxOrder) k.add(tofalos::fxKey(u.load())); return k;
 }
 
 void TofalosProcessor::handleMidi(const juce::MidiMessage& m) {
@@ -46,9 +59,17 @@ void TofalosProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     previewMidi.removeNextBlockOfMessages(midi, buffer.getNumSamples());   // notes from the UI's TRIGGER NOTE
     const auto& table = paramTable();
     for (size_t i = 0; i < table.size(); ++i) table[i].apply(engine.p, raw[i]->load());
+    fx.p = engine.p.fx;
+    { std::array<int, tofalos::kFxCount> o; for (int i = 0; i < tofalos::kFxCount; ++i) o[(size_t)i] = fxOrder[(size_t)i].load(); fx.setOrder(o); }
+    double bpm = 120.0, ppq = 0.0; bool playing = false;
     if (auto* ph = getPlayHead())
-        if (auto pos = ph->getPosition())
-            if (auto bpm = pos->getBpm()) engine.setTempo(*bpm);
+        if (auto pos = ph->getPosition()) {
+            if (auto b = pos->getBpm()) bpm = *b;
+            if (auto q = pos->getPpqPosition()) ppq = *q;
+            playing = pos->getIsPlaying();
+        }
+    engine.setTempo(bpm);
+    fx.setTransport(bpm, playing, ppq);
 
     buffer.clear();
     float* L = buffer.getWritePointer(0);
@@ -60,6 +81,7 @@ void TofalosProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         handleMidi(meta.getMessage());
     }
     if (pos < buffer.getNumSamples()) engine.process(L + pos, R + pos, buffer.getNumSamples() - pos);
+    fx.process(L, R, buffer.getNumSamples());   // effects rack, in the user's order
 }
 
 juce::AudioProcessorEditor* TofalosProcessor::createEditor() {
@@ -74,6 +96,7 @@ void TofalosProcessor::getStateInformation(juce::MemoryBlock& dest) {
     auto state = apvts.copyState();
     state.setProperty("layout", layoutIndex.load(), nullptr);
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
+    state.setProperty("fxOrder", getFxOrder().joinIntoString(","), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, dest);
 }
 
@@ -83,6 +106,7 @@ void TofalosProcessor::setStateInformation(const void* data, int size) {
             auto state = juce::ValueTree::fromXml(*xml);
             layoutIndex = juce::jlimit(0, 24, (int)state.getProperty("layout", 0));
             uiScale = juce::jlimit(0.2f, 1.5f, (float)(double)state.getProperty("uiScale", 0.5));
+            setFxOrder(juce::StringArray::fromTokens(state.getProperty("fxOrder", "").toString(), ",", ""));
             apvts.replaceState(state);
         }
 }
