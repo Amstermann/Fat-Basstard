@@ -23,6 +23,7 @@
   <button id="btnMic" title="Microphone, line-in or audio interface input">Audio input</button>
   <label title="Play an audio file">Audio file<input id="file" type="file" accept="audio/*"></label>
   <button id="btnTest" title="Built-in VCO/VCF/VCA test patch">Test patch</button>
+  <button id="btnMidi" title="CV from VCV Rack via MIDI (CV-MIDI-CC module)">MIDI CV</button>
   <button id="btnStop">Stop</button>
   <button id="btnPreset" title="Next preset (P)">Preset</button>
   <span id="msg"></span>
@@ -31,6 +32,7 @@
 <audio id="player" controls></audio>
 
 <script src="audio.js"></script>
+<script src="midi.js"></script>
 <script src="visuals.js"></script>
 <script>
 (function () {
@@ -39,6 +41,7 @@
   const msg = t => { $('msg').textContent = t || ''; };
 
   const audio = new AudioEngine();
+  const midi = new MidiCV();
   let visuals;
   try {
     visuals = new Visuals($('view'));
@@ -57,6 +60,11 @@
   $('btnMic').onclick = () => run(async () => { $('player').style.display = 'none'; await audio.useMic(); });
   $('btnTest').onclick = () => run(() => { $('player').style.display = 'none'; audio.useTestPatch(); });
   $('btnStop').onclick = () => { audio._stopCurrent(); $('player').style.display = 'none'; msg(''); };
+  $('btnMidi').onclick = () => run(async () => {
+    if (midi.access) { midi.disable(); $('btnMidi').textContent = 'MIDI CV'; return; }
+    try { await midi.enable(); }
+    finally { $('btnMidi').textContent = midi.access ? 'MIDI CV: on' : 'MIDI CV'; }
+  });
   $('btnPreset').onclick = () => { visuals.nextPreset(); updatePresetLabel(); };
   $('file').onchange = e => {
     const file = e.target.files[0];
@@ -83,7 +91,8 @@
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const f = audio.update(dt);
-    visuals.render(dt, f, audio.sourceName === 'none' ? null : audio.wave);
+    const cv = midi.update(dt);
+    visuals.render(dt, f, audio.sourceName === 'none' ? null : audio.wave, cv);
     if ((hudTimer += dt) > 0.1) {
       hudTimer = 0;
       hud.textContent =
@@ -93,13 +102,18 @@
         'mid    ' + bar(f.midAtt) + '\n' +
         'treb   ' + bar(f.trebAtt) + '\n' +
         'beat   ' + bar(f.beat * 3) + '\n' +
+        (midi.access
+          ? 'midi   ' + (cv.active ? 'receiving' : 'idle') + '  ' + midi.messages + ' msgs  ' + (midi.inputs.join(', ') || 'no inputs') + '\n' +
+            'cv     zoom ' + cv.zoom.toFixed(2) + ' rot ' + cv.rot.toFixed(2) + ' warp ' + cv.warp.toFixed(2) +
+            ' hue ' + cv.hue.toFixed(2) + ' trails ' + cv.trails.toFixed(2) + ' gate ' + cv.gate + ' note ' + cv.note + '\n'
+          : '') +
         'keys: P preset, H hide, F fullscreen';
     }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
-  window.__viz = { audio, visuals }; // for debugging and automated tests
+  window.__viz = { audio, visuals, midi }; // for debugging and automated tests
 })();
 </script>
 </body>

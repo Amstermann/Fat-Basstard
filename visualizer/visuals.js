@@ -17,7 +17,7 @@
     varying vec2 uv;
     uniform sampler2D prev;
     uniform vec2 res;
-    uniform float time, bass, mid, treb, beat, zoom, rot, warp, decay, hueShift;
+    uniform float time, bass, mid, treb, beat, zoom, rot, spin, warp, decay, hueShift;
     vec3 hue(vec3 c, float a) {           // rotate colour around the grey axis
       const vec3 k = vec3(0.57735);
       float ca = cos(a);
@@ -27,7 +27,7 @@
       vec2 p = (uv - 0.5) * vec2(res.x / res.y, 1.0);
       float r = length(p);
       float z = 1.0 - zoom * (0.6 + 0.4 * bass) - 0.03 * beat;   // <1 = zoom in
-      float a = rot * (mid - 0.8) + 0.004 * sin(time * 0.3);
+      float a = rot * (mid - 0.8) + spin + 0.004 * sin(time * 0.3);
       p *= z;
       p = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
       p += warp * treb * vec2(sin(p.y * 9.0 + time * 1.7), cos(p.x * 7.0 - time * 1.3)) * (0.3 + r);
@@ -80,6 +80,9 @@
     { name: 'Vortex',   mode: 1, zoom: 0.010, rot: 0.12, warp: 0.002, decay: 0.975, hueSpeed: 0.002, gain: 0.8 },
     { name: 'Outburst', mode: 1, zoom: -0.02, rot: 0.02, warp: 0.006, decay: 0.955, hueSpeed: 0.006, gain: 1.2 },
   ];
+
+  // Neutral CV values, used when no MIDI input is enabled.
+  const NO_CV = { zoom: 0, rot: 0, warp: 0, hue: 0, trails: 0, kick: 0, note: -1 };
 
   function compile(gl, type, src) {
     const s = gl.createShader(type);
@@ -181,12 +184,16 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    // f: features from AudioEngine; wave: Float32Array time-domain samples (or null).
-    render(dt, f, wave) {
+    // f: features from AudioEngine; wave: Float32Array time-domain samples (or null);
+    // cv: optional values from MidiCV (0..1 each), added on top of the audio drive.
+    render(dt, f, wave, cv = NO_CV) {
       const gl = this.gl, P = this.preset;
       this.resize();
       this.time += dt;
       this.hue = (this.hue + P.hueSpeed * (1 + f.trebAtt) * dt * 60) % 1;
+      const beat = Math.max(f.beat, cv.kick);
+      // Pitch class of a held note picks the colour, like a chromatic colour wheel.
+      const hue = (this.hue + cv.hue + (cv.note >= 0 ? (cv.note % 12) / 12 : 0)) % 1;
       const [src, dst] = this.targets;
       const frame = dt * 60; // presets are tuned per 60 fps frame
       gl.viewport(0, 0, this.width, this.height);
@@ -204,11 +211,12 @@
       gl.uniform1f(u.bass, f.bassAtt);
       gl.uniform1f(u.mid, f.midAtt);
       gl.uniform1f(u.treb, f.trebAtt);
-      gl.uniform1f(u.beat, f.beat);
-      gl.uniform1f(u.zoom, P.zoom * frame);
+      gl.uniform1f(u.beat, beat);
+      gl.uniform1f(u.zoom, (P.zoom + 0.03 * cv.zoom) * frame);
       gl.uniform1f(u.rot, P.rot * frame);
-      gl.uniform1f(u.warp, P.warp);
-      gl.uniform1f(u.decay, Math.pow(P.decay, frame));
+      gl.uniform1f(u.spin, 0.03 * cv.rot * frame);
+      gl.uniform1f(u.warp, P.warp + 0.02 * cv.warp);
+      gl.uniform1f(u.decay, Math.pow(P.decay + (0.995 - P.decay) * cv.trails, frame));
       gl.uniform1f(u.hueShift, 0.01 * frame * (0.5 + f.midAtt));
       this._quad(this.warp);
 
@@ -226,11 +234,11 @@
         const w = this.wave.u;
         gl.uniform1f(w.mode, P.mode);
         gl.uniform1f(w.aspect, this.width / this.height);
-        gl.uniform1f(w.radius, 0.25 + 0.1 * f.bassAtt + 0.08 * f.beat);
-        gl.uniform1f(w.gain, P.gain * (1 + f.beat));
+        gl.uniform1f(w.radius, 0.25 + 0.1 * f.bassAtt + 0.08 * beat);
+        gl.uniform1f(w.gain, P.gain * (1 + beat));
         gl.uniform1f(w.time, this.time);
-        const bright = Math.min(1, 0.35 + f.level * 3 + f.beat * 0.5);
-        gl.uniform3fv(w.color, hsv(this.hue, 0.8, bright));
+        const bright = Math.min(1, 0.35 + f.level * 3 + beat * 0.5);
+        gl.uniform3fv(w.color, hsv(hue, 0.8, bright));
         gl.bindBuffer(gl.ARRAY_BUFFER, this.waveBuf);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.waveData);
         const loc = gl.getAttribLocation(this.wave.p, 's');
@@ -246,7 +254,7 @@
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, dst.tex);
       gl.uniform1i(this.show.u.img, 0);
-      gl.uniform1f(this.show.u.beat, f.beat);
+      gl.uniform1f(this.show.u.beat, beat);
       this._quad(this.show);
 
       this.targets = [dst, src];
