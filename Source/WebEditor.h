@@ -10,7 +10,7 @@ public:
     void resized() override;
     void paint(juce::Graphics& g) override { g.fillAll(juce::Colour(0xff23221f)); }
 
-    static constexpr int designW = 3100, designH = 2240;
+    static constexpr int designW = 3100;
 
 private:
     void timerCallback() override;
@@ -21,5 +21,6 @@ private:
     std::unique_ptr<juce::WebBrowserComponent> web;
     std::map<juce::String, float> sent;   // last value the page knows, per parameter id
     bool pageReady = false, sizingFromPage = false;
+    double aspect = 3100.0 / 1212.0;   // width / height of the page; the page updates it once it has measured itself
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TofalosWebEditor)
 };

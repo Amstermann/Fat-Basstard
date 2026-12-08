@@ -9,7 +9,12 @@ src = (ui / 'Tofalos.dc.html').read_text(encoding='utf-8')
 
 xdc = re.search(r'<x-dc>.*?</x-dc>', src, re.S).group(0)
 xdc = re.sub(r'<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>\s*', '', xdc)   # fonts are embedded below
+# in the plugin the window follows the content's height (the board's fixed canvas height left a dark band below)
+xdc = xdc.replace('width: 3100px; min-height: 2240px;', 'width: 3100px;', 1)
+xdc = xdc.replace(' · TEST EXAMPLE, NO SOUND', '', 1)
 script = re.search(r'<script type="text/x-dc" data-dc-script[^>]*>(.*?)</script>', src, re.S).group(1)
+# windows share each row's spare width, so every row reaches the right edge (no dark gap at the end of a row)
+script = script.replace("'0 0 auto'", "'1 1 auto'").replace("'1 1 0'", "'1 1 auto'")
 
 faces = ''.join(
     "@font-face{font-family:'Barlow Condensed';font-weight:%s;font-style:normal;src:url(data:font/woff2;base64,%s) format('woff2')}\n"

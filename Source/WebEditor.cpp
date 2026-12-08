@@ -35,10 +35,14 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
         })
         .withNativeFunction("setSize", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
             if (args.size() >= 2) {
+                // the page reports its real size: the window follows the content's height (BASIC/FULL views change it)
                 const int w = juce::jlimit(600, 4650, (int)args[0]);
+                const int h = juce::jlimit(200, 3360, (int)args[1]);
                 proc.uiScale = (float)w / designW;
+                aspect = (double)w / h;
                 sizingFromPage = true;
-                setSize(w, juce::roundToInt(w * (double)designH / designW));
+                if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
+                setSize(w, h);
                 sizingFromPage = false;
             }
             done({});
@@ -59,10 +63,10 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
     web->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
 
     setResizable(true, true);
-    setResizeLimits(620, 448, 4650, 3360);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio((double)designW / designH);
+    setResizeLimits(600, 200, 4650, 3360);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
     const int w = juce::roundToInt(designW * juce::jlimit(0.2f, 1.5f, proc.uiScale.load()));
-    setSize(w, juce::roundToInt(w * (double)designH / designW));
+    setSize(w, juce::roundToInt(w / aspect));
     startTimerHz(20);
 }
 

@@ -24,7 +24,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 .tf-k:focus-visible,.tf-f:focus-visible,.tf-btn:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
 </style>
 </helmet>
-<div style="width: 3100px; min-height: 2240px; box-sizing: border-box; position: relative; background: {{th.bg}}; zoom: {{uiZoom}}; display: flex; flex-direction: column; font-family: 'Barlow Condensed', sans-serif; color: #1C1B19">
+<div style="width: 3100px; box-sizing: border-box; position: relative; background: {{th.bg}}; zoom: {{uiZoom}}; display: flex; flex-direction: column; font-family: 'Barlow Condensed', sans-serif; color: #1C1B19">
 <div aria-hidden="true" style="height: 16px; background: repeating-linear-gradient(45deg, #F2B200 0 18px, #1C1B19 18px 36px)"></div>
 <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; gap: 24px">
 <div style="display: flex; align-items: baseline; gap: 14px">
@@ -868,7 +868,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 </div>
 
 <div style="display: flex; align-items: center; gap: 28px; padding: 12px 24px 14px; margin-top: auto; border-top: 2px solid {{th.line}}; font-size: 15px; font-weight: 700; letter-spacing: .14em; color: {{th.dim}}">
-<span style="flex: 1 1 0">AUDIO · MONO BASS · SUB + MID LAYERS · TEST EXAMPLE, NO SOUND</span>
+<span style="flex: 1 1 0">AUDIO · MONO BASS · SUB + MID LAYERS</span>
 <span style="flex: 1 1 0; text-align: right">Made by <span style="color: {{th.brand}}; font-weight: 800; letter-spacing: .16em; text-shadow: {{th.glow}}">AMSTERMANN</span></span>
 </div>
 <sc-for list="{{rsz}}" as="rz" hint-placeholder-count="5">
@@ -1359,25 +1359,25 @@ class Component extends DCLogic {
     }
     return [
       { mods: [
-        (this.state.oaFull ? null : mod('1', 'OSC A', 'MID LAYER', '0 0 auto', [blk([], 180, { sel: selFor('wave', 'WAVE') }), blk(['unison', 'detune', 'width', 'oaShape', 'oaBlend', 'oaWtPos'], 512, { screen: oscA, label: 'OSC A waveform', title: 'BASIC' })], { body: 'display: flex; gap: 10px; align-items: flex-start; width: 702px', ...view('oaFull', 'OSC A') })) || mod('1', 'OSC A', 'MID LAYER', '0 0 auto', [blk([['wave', 0, 15, 46]], 702, { screen: oscA, label: 'OSC A waveform' }), blk(['unison', 'detune', 'width', 'drift', 'oaUniBlend'], 340, { title: 'VOICE' }), blk(['pw', 'sync', 'fold', 'oaShape'], 272, { title: 'SHAPE' }), blk([['oaWarp', 0, 3, 56]], 180, { title: 'WARP' }), blk(['oaBlend', 'oaWtPos'], 136, { title: 'MORPH' }), blk(['oaPhase', 'oaPhRand', ['oaRetrig', 0, 2, 50]], 250, { title: 'PHASE' })], { body: 'display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; width: 702px', ...view('oaFull', 'OSC A') }), A,
-        mod('2', 'A / B MIX', '', '0 0 auto', this.state.mixFull ? [blk([['mixCurve', 0, 2], 'mixLevel'], 220)] : [], { isMix: true, mixW, body: COL, ...view('mixFull', 'A / B MIX') }), A,
-        (this.state.obFull ? null : mod('3', 'OSC B', 'FM · RING · SUB', '0 0 auto', [blk([], 180, { sel: selFor('obWave', 'B WAVE') }), blk(['obOct', 'obSemi', 'obLevel', 'obUnison', 'obDetune', 'obShape'], 512, { screen: oscB, label: 'OSC B waveform', title: 'BASIC' })], { body: 'display: flex; gap: 10px; align-items: flex-start; width: 702px', ...view('obFull', 'OSC B') })) || mod('3', 'OSC B', 'FM · RING · SUB', '0 0 auto', [blk([['obWave', 0, 15, 46]], 702, { screen: oscB, label: 'OSC B waveform' }), blk(['obUnison', 'obDetune', 'obWidth', 'obDrift', 'obUniBlend'], 340, { title: 'VOICE' }), blk(['obPw', 'obSync', 'obFold', 'obShape'], 272, { title: 'SHAPE' }), blk([['obWarp', 0, 3, 56]], 180, { title: 'WARP' }), blk(['obBlend', 'obWtPos'], 136, { title: 'MORPH' }), blk(['obPhase', 'obPhRand', ['obRetrig', 0, 2, 50]], 250, { title: 'PHASE' }), blk(['obOct', 'obSemi', 'obFine'], 204, { title: 'TUNE' }), blk(['obLevel', 'obFm', 'ring'], 204, { title: 'LEVEL · MOD' }), blk(['subOsc', ['subOscOct', 0, 1]], 128, { title: 'SUB OSC', extra: '; margin-left: auto' })], { body: 'display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; width: 702px', ...view('obFull', 'OSC B') }), A,
-        (this.state.nzFull ? null : mod('4', 'NOISE', 'GENERATOR', '0 0 auto', [blk([], 180, { sel: selFor('nzType', 'TYPE') }), blk(['noise', 'nzColor', 'nzLp', 'nzDecay'], 272, { screen: nz, label: 'Noise waveform', title: 'BASIC' })], { body: 'display: flex; gap: 10px; align-items: flex-start', ...view('nzFull', 'NOISE') })) || mod('4', 'NOISE', 'GENERATOR', '0 0 auto', [blk(['nzType'], 206, { screen: nz, label: 'Noise waveform' }), blk(['noise', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', ['nzRetrig', 96], ['nzKey', 96]], 204)], view('nzFull', 'NOISE')), A,
-        mod('5', 'SUB', 'SINE', '0 0 auto', [blk(this.state.subFull ? ['subLevel', ['subOct', 0, 2, 38], 'split'] : ['subLevel', ['subOct', 0, 2, 38]], 150, { screen: subW, label: 'Sub sine waveform', title: this.state.subFull ? '' : 'BASIC' })], view('subFull', 'SUB')), G,
-        mod('7', 'PITCH · GLIDE', '', '1 1 0', [blk(this.state.pitchFull ? ['glideCurve', ['porta', 96], 'penv', 'penvDec', 'glide', 'vibRate', 'vibDepth', 'bend', 'coarse', 'semi', 'fineTune'] : ['coarse', 'semi', 'glide', 'penv', ['porta', 96]], 272, { screen: pitchW, label: 'Pitch over time: glide, pitch envelope and vibrato', title: this.state.pitchFull ? '' : 'BASIC' })], view('pitchFull', 'PITCH · GLIDE')),
+        (this.state.oaFull ? null : mod('1', 'OSC A', 'MID LAYER', '1 1 auto', [blk([], 180, { sel: selFor('wave', 'WAVE') }), blk(['unison', 'detune', 'width', 'oaShape', 'oaBlend', 'oaWtPos'], 512, { screen: oscA, label: 'OSC A waveform', title: 'BASIC' })], { body: 'display: flex; gap: 10px; align-items: flex-start; width: 702px', ...view('oaFull', 'OSC A') })) || mod('1', 'OSC A', 'MID LAYER', '1 1 auto', [blk([['wave', 0, 15, 46]], 702, { screen: oscA, label: 'OSC A waveform' }), blk(['unison', 'detune', 'width', 'drift', 'oaUniBlend'], 340, { title: 'VOICE' }), blk(['pw', 'sync', 'fold', 'oaShape'], 272, { title: 'SHAPE' }), blk([['oaWarp', 0, 3, 56]], 180, { title: 'WARP' }), blk(['oaBlend', 'oaWtPos'], 136, { title: 'MORPH' }), blk(['oaPhase', 'oaPhRand', ['oaRetrig', 0, 2, 50]], 250, { title: 'PHASE' })], { body: 'display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; width: 702px', ...view('oaFull', 'OSC A') }), A,
+        mod('2', 'A / B MIX', '', '1 1 auto', this.state.mixFull ? [blk([['mixCurve', 0, 2], 'mixLevel'], 220)] : [], { isMix: true, mixW, body: COL, ...view('mixFull', 'A / B MIX') }), A,
+        (this.state.obFull ? null : mod('3', 'OSC B', 'FM · RING · SUB', '1 1 auto', [blk([], 180, { sel: selFor('obWave', 'B WAVE') }), blk(['obOct', 'obSemi', 'obLevel', 'obUnison', 'obDetune', 'obShape'], 512, { screen: oscB, label: 'OSC B waveform', title: 'BASIC' })], { body: 'display: flex; gap: 10px; align-items: flex-start; width: 702px', ...view('obFull', 'OSC B') })) || mod('3', 'OSC B', 'FM · RING · SUB', '1 1 auto', [blk([['obWave', 0, 15, 46]], 702, { screen: oscB, label: 'OSC B waveform' }), blk(['obUnison', 'obDetune', 'obWidth', 'obDrift', 'obUniBlend'], 340, { title: 'VOICE' }), blk(['obPw', 'obSync', 'obFold', 'obShape'], 272, { title: 'SHAPE' }), blk([['obWarp', 0, 3, 56]], 180, { title: 'WARP' }), blk(['obBlend', 'obWtPos'], 136, { title: 'MORPH' }), blk(['obPhase', 'obPhRand', ['obRetrig', 0, 2, 50]], 250, { title: 'PHASE' }), blk(['obOct', 'obSemi', 'obFine'], 204, { title: 'TUNE' }), blk(['obLevel', 'obFm', 'ring'], 204, { title: 'LEVEL · MOD' }), blk(['subOsc', ['subOscOct', 0, 1]], 128, { title: 'SUB OSC', extra: '; margin-left: auto' })], { body: 'display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; width: 702px', ...view('obFull', 'OSC B') }), A,
+        (this.state.nzFull ? null : mod('4', 'NOISE', 'GENERATOR', '1 1 auto', [blk([], 180, { sel: selFor('nzType', 'TYPE') }), blk(['noise', 'nzColor', 'nzLp', 'nzDecay'], 272, { screen: nz, label: 'Noise waveform', title: 'BASIC' })], { body: 'display: flex; gap: 10px; align-items: flex-start', ...view('nzFull', 'NOISE') })) || mod('4', 'NOISE', 'GENERATOR', '1 1 auto', [blk(['nzType'], 206, { screen: nz, label: 'Noise waveform' }), blk(['noise', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', ['nzRetrig', 96], ['nzKey', 96]], 204)], view('nzFull', 'NOISE')), A,
+        mod('5', 'SUB', 'SINE', '1 1 auto', [blk(this.state.subFull ? ['subLevel', ['subOct', 0, 2, 38], 'split'] : ['subLevel', ['subOct', 0, 2, 38]], 150, { screen: subW, label: 'Sub sine waveform', title: this.state.subFull ? '' : 'BASIC' })], view('subFull', 'SUB')),
       ] },
       { mods: [
         mod('8', 'DRIVE', '', '0 0 170px', [blk(this.state.driveFull ? [['dtype', 0, 2], 'drive', 'preDrive'] : [stepKnob('dtype'), 'drive'], 136, { screen: driveW, label: 'Drive transfer curve, input left to right, output up', title: this.state.driveFull ? '' : 'BASIC', extra: '; width: ' + (this.state.driveFull ? 116 : 136) + 'px' })], view('driveFull', 'DRIVE')), A,
-        (this.state.filtFull ? null : mod('9', 'FILTER', '15 MODES', '0 0 auto', [blk([stepKnob('fmode'), 'cutoff', 'res', 'fenvAmt'], 272, { screen: filtW, label: 'Filter frequency response, 20 Hz to 20 kHz', title: 'BASIC' })], { body: COL, ...view('filtFull', 'FILTER') })) || mod('9', 'FILTER', '15 MODES', '0 0 auto', [blk(['fmode'], 272, { screen: filtW, label: 'Filter frequency response, 20 Hz to 20 kHz' }), blk(['cutoff', 'res', 'fFine', 'keyTrack', 'fenvAmt', 'fEnvVel', 'velCut', 'obCut', 'ffb', 'fResDrive', 'fSpread', 'fMix', 'fPost', ['bassComp', 132]], 272)], { body: COL, ...view('filtFull', 'FILTER') }), A,
-        mod('10', 'ENVELOPES', '', '0 0 auto', [], { isEnv: true, ...view('envFull', 'ENVELOPES') }), G,
-        mod('11', 'ARPEGGIATOR', '16 STEPS', '0 0 auto', this.state.arpFull ? [blk([['arpOn', 96], ['arpLatch', 96], ['arpSync', 96], ['arpOct', 0, 4]], 520), blk(['arpMode', 'arpRate'], 520),
+        (this.state.filtFull ? null : mod('9', 'FILTER', '15 MODES', '1 1 auto', [blk([stepKnob('fmode'), 'cutoff', 'res', 'fenvAmt'], 272, { screen: filtW, label: 'Filter frequency response, 20 Hz to 20 kHz', title: 'BASIC' })], { body: COL, ...view('filtFull', 'FILTER') })) || mod('9', 'FILTER', '15 MODES', '1 1 auto', [blk(['fmode'], 272, { screen: filtW, label: 'Filter frequency response, 20 Hz to 20 kHz' }), blk(['cutoff', 'res', 'fFine', 'keyTrack', 'fenvAmt', 'fEnvVel', 'velCut', 'obCut', 'ffb', 'fResDrive', 'fSpread', 'fMix', 'fPost', ['bassComp', 132]], 272)], { body: COL, ...view('filtFull', 'FILTER') }), A,
+        mod('10', 'ENVELOPES', '', '1 1 auto', [], { isEnv: true, ...view('envFull', 'ENVELOPES') }), G,
+        mod('11', 'ARPEGGIATOR', '16 STEPS', '1 1 auto', this.state.arpFull ? [blk([['arpOn', 96], ['arpLatch', 96], ['arpSync', 96], ['arpOct', 0, 4]], 520), blk(['arpMode', 'arpRate'], 520),
           blk(['arpGate', 'arpSwing', 'arpVel', 'arpRatchet', 'arpProb', 'arpSteps'], 520)] : [blk([['arpOn', 96], ['arpLatch', 96], stepKnob('arpMode'), stepKnob('arpRate'), stepKnob('arpOct'), 'arpGate'], 520, { title: 'BASIC' })], { isArp: true, body: COL, ...view('arpFull', 'ARPEGGIATOR') }), G,
-        mod('12', 'LFO', 'ROUTING', '0 0 auto', this.state.lfoFull ? [blk(['lfoShape'], 206, { screen: lfoPts, label: 'LFO shape' }), blk(['lfoDiv', ['lfoSync', 96]], 206), blk(['lfoDest'], 206),
+        mod('12', 'LFO', 'ROUTING', '1 1 auto', this.state.lfoFull ? [blk(['lfoShape'], 206, { screen: lfoPts, label: 'LFO shape' }), blk(['lfoDiv', ['lfoSync', 96]], 206), blk(['lfoDest'], 206),
           blk(['lfoRate', 'lfoDepth', 'lfoPhase', 'lfoFade', 'lfoDelay', 'lfoSmooth', 'lfoOffset', 'lfoSkew'], 204)]
-          : [blk([stepKnob('lfoShape'), stepKnob('lfoDiv'), 'lfoRate', 'lfoDepth', routeKnob('lfoDest')], 340, { screen: lfoPts, label: 'LFO shape', title: 'BASIC' }), blk([['lfoSync', 96]], 100, { extra: '; margin-top: 82px' })], view('lfoFull', 'LFO')),
+          : [blk([stepKnob('lfoShape'), stepKnob('lfoDiv'), 'lfoRate', 'lfoDepth', routeKnob('lfoDest')], 340, { screen: lfoPts, label: 'LFO shape', title: 'BASIC' }), blk([['lfoSync', 96]], 100, { extra: '; margin-top: 82px' })], view('lfoFull', 'LFO')), G,
+        mod('7', 'PITCH · GLIDE', '', '1 1 auto', [blk(this.state.pitchFull ? ['glideCurve', ['porta', 96], 'penv', 'penvDec', 'glide', 'vibRate', 'vibDepth', 'bend', 'coarse', 'semi', 'fineTune'] : ['coarse', 'semi', 'glide', 'penv', ['porta', 96]], 272, { screen: pitchW, label: 'Pitch over time: glide, pitch envelope and vibrato', title: this.state.pitchFull ? '' : 'BASIC' })], view('pitchFull', 'PITCH · GLIDE')),
       ] },
       { mods: [
-        mod('13', 'EFFECTS', '18 UNITS · ◂ ▸ TO REORDER', '0 0 auto', this.state.fxOrder.map((k, i, arr) => {
+        mod('13', 'EFFECTS', '18 UNITS · ◂ ▸ TO REORDER', '1 1 auto', this.state.fxOrder.map((k, i, arr) => {
           const FXB = { cr: [['crOn', 64], 'crBits', 'crRate', 'crMix'], ps: [['psOn', 64], 'psSemi', 'psFine', 'psMix'], cb: [['cbOn', 64], 'cbFreq', 'cbFb', 'cbMix'],
             rm: [['rmOn', 64], 'rmFreq', 'rmSpread', 'rmMix'], rv: [['rvOn', 64], 'rvSize', 'rvDamp', 'rvMix'], st: [['stOn', 64], 'stRate', 'stRep', 'stMix'],
             gt: [['gtOn', 64], 'gtRate', 'gtDepth', 'gtAtk'], rf: [['rfOn', 64], 'rfType', 'rfCut', 'rfRes'], cu: [['cuOn', 64], 'cuRate', 'cuDuty', 'cuMix'],
@@ -1389,10 +1389,10 @@ class Component extends DCLogic {
           const MAIN = { gt: 'gtDepth', rf: 'rfCut', dd: 'ddFb', ott: 'ottDepth' }, ids = this.state.fxFull ? FXB[k] : [FXB[k][0], MAIN[k] || FXB[k].find((x) => typeof x === 'string' && /Mix$/.test(x))];
           return { ...blk(ids, 64, { extra: '; border: 2px solid #1C1B19; border-radius: 4px; padding: 4px 2px 6px; background: rgba(255, 236, 160, .18); box-shadow: inset 0 0 0 1px rgba(255, 236, 160, .45)' }), hasMove: true, slot: i + 1, left: mv(-1), right: mv(1), leftName: 'Move ' + name + ' earlier in the chain', rightName: 'Move ' + name + ' later in the chain' };
         }), { body: 'display: flex; flex-wrap: wrap; gap: 10px 6px; width: 696px', ...view('fxFull', 'EFFECTS') }), A,
-        stack([mod('14', 'GRAPHIC EQ', '7 BAND', '0 0 auto', this.state.geqFull ? [blk([['geqOn', 96]], 100)] : [], { isGeq: true, body: 'display: flex; flex-direction: column-reverse; gap: 8px', ...view('geqFull', 'GRAPHIC EQ') }), mod('15', 'FX X/Y PADS', this.state.xyExp ? '6 PADS' : '2 PADS', '0 0 auto', [], { isXY: true, ...view('xyFull', 'FX X/Y PADS'), ...(() => { const v = view('xyExp', 'FX X/Y PADS'); return { hasExp: true, exp: v.full, expFlip: v.viewFlip, expStyle: v.viewStyle, expLens: v.viewLens, expName: this.state.xyExp ? 'Show 2 X/Y pads' : 'Expand to 6 X/Y pads' }; })() })]), A,
-        stack([mod('16', 'OUTPUT', 'LEVEL · STEREO · LIMIT', '1 1 0', this.state.outFull ? [blk(['pan', 'stWidth', 'ceiling', 'trim'], 136), blk([['limiter', 96], ['mono', 96], ['softClip', 96], ['dcFilter', 96]], 200)] : [blk(['pan', 'stWidth'], 136, { title: 'BASIC' }), blk([['limiter', 96]], 100)], { isOutFaders: true, ...view('outFull', 'OUTPUT') }), mod('17', 'LEVELS', 'SUB · MID · OUT · L/R', '0 0 auto', [], { isMeters: true, ...view('lvlFull', 'LEVELS') })]), G,
-        mod('18', 'SCOPE', 'WAVE · HARMONICS · STEREO', '0 0 auto', [], { isScope: true, sW: this.state.scFull ? '176px' : '84px', sCtls: (this.state.scFull ? ['scFreeze', 'scSync', 'scHarm', 'scVec', 'scTime', 'scGain', 'scGlow', 'scInt'] : ['scFreeze', 'scTime', 'scGain']).map((id) => ctl(D(id), 84)), ...view('scFull', 'SCOPE') }), G,
-        mod('6', 'KEY · SCALE', 'NOTE QUANTISE', '0 0 auto', this.state.keyFull ? [blk([['scale', 0, 5]], 310), blk([['snap', 96], ['arpFollow', 96], 'transpose'], 310)] : [blk([stepKnob('key'), stepKnob('scale'), ['snap', 96]], 310, { title: 'BASIC' })], { isKeys: true, body: COL, ...view('keyFull', 'KEY · SCALE') }),
+        stack([mod('14', 'GRAPHIC EQ', '7 BAND', '1 1 auto', this.state.geqFull ? [blk([['geqOn', 96]], 100)] : [], { isGeq: true, body: 'display: flex; flex-direction: column-reverse; gap: 8px', ...view('geqFull', 'GRAPHIC EQ') }), mod('15', 'FX X/Y PADS', this.state.xyExp ? '6 PADS' : '2 PADS', '1 1 auto', [], { isXY: true, ...view('xyFull', 'FX X/Y PADS'), ...(() => { const v = view('xyExp', 'FX X/Y PADS'); return { hasExp: true, exp: v.full, expFlip: v.viewFlip, expStyle: v.viewStyle, expLens: v.viewLens, expName: this.state.xyExp ? 'Show 2 X/Y pads' : 'Expand to 6 X/Y pads' }; })() })]), A,
+        stack([mod('16', 'OUTPUT', 'LEVEL · STEREO · LIMIT', '1 1 auto', this.state.outFull ? [blk(['pan', 'stWidth', 'ceiling', 'trim'], 136), blk([['limiter', 96], ['mono', 96], ['softClip', 96], ['dcFilter', 96]], 200)] : [blk(['pan', 'stWidth'], 136, { title: 'BASIC' }), blk([['limiter', 96]], 100)], { isOutFaders: true, ...view('outFull', 'OUTPUT') }), mod('17', 'LEVELS', 'SUB · MID · OUT · L/R', '1 1 auto', [], { isMeters: true, ...view('lvlFull', 'LEVELS') })]), G,
+        mod('18', 'SCOPE', 'WAVE · HARMONICS · STEREO', '1 1 auto', [], { isScope: true, sW: this.state.scFull ? '176px' : '84px', sCtls: (this.state.scFull ? ['scFreeze', 'scSync', 'scHarm', 'scVec', 'scTime', 'scGain', 'scGlow', 'scInt'] : ['scFreeze', 'scTime', 'scGain']).map((id) => ctl(D(id), 84)), ...view('scFull', 'SCOPE') }), G,
+        mod('6', 'KEY · SCALE', 'NOTE QUANTISE', '1 1 auto', this.state.keyFull ? [blk([['scale', 0, 5]], 310), blk([['snap', 96], ['arpFollow', 96], 'transpose'], 310)] : [blk([stepKnob('key'), stepKnob('scale'), ['snap', 96]], 310, { title: 'BASIC' })], { isKeys: true, body: COL, ...view('keyFull', 'KEY · SCALE') }),
       ] },
     ];
   }
@@ -1681,7 +1681,7 @@ class Component extends DCLogic {
   if (J) J.backend.addEventListener('__juce__complete', ({ promiseId, result }) => { const r = waiting.get(promiseId); if (r) { waiting.delete(promiseId); r(result); } });
   const call = (name, ...params) => new Promise((res) => { if (!J) return res(null); const id = nextId++; waiting.set(id, res); J.backend.emitEvent('__juce__invoke', { name, params, resultId: id }); });
 
-  const BW = 3100, BH = 2240;
+  const BW = 3100;
   // design ids that exist in the plugin today (the rest of the design's controls are not wired to sound yet)
   const PLUGIN = ['wave', 'unison', 'detune', 'width', 'pw', 'sync', 'drift', 'fold', 'obLevel', 'obWave', 'obOct', 'obSemi', 'obFine', 'obFm', 'ring', 'subOsc', 'subOscOct', 'noise',
     'subLevel', 'subOct', 'split', 'cutoff', 'res', 'fmode', 'ffb', 'bassComp', 'keyTrack', 'fenvAmt', 'velCut', 'obCut', 'preDrive', 'dtype', 'drive', 'penv', 'penvDec', 'glide', 'glideCurve',
@@ -1698,6 +1698,14 @@ class Component extends DCLogic {
       velSens: A.vel * 100, retrig: A.retrig ? 1 : 0, legato: A.legato ? 1 : 0, fAttack: f.at, fDecay: f.de, fSustain: f.su * 100, fRelease: f.re, fLoop: F.loop ? 1 : 0 });
     return out;
   }
+  // the plugin window is as tall as the content (it changes when windows switch between BASIC and FULL)
+  let lastSize = '';
+  function fitWindow(c) {
+    const root = document.querySelector('#dc-root > div'); if (!root) return;
+    const z = c.state.uiSize || 1, h = Math.ceil(root.getBoundingClientRect().height / (parseFloat(root.style.zoom) || 1));
+    const w = Math.round(BW * z), hz = Math.round(h * z), key = w + 'x' + hz;
+    if (h > 0 && key !== lastSize) { lastSize = key; lastZoom = z; call('setSize', w, hz); }
+  }
   const sent = {}; let fromHost = false, lastZoom = null, lastT = -1, ready = false;
   const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b));
 
@@ -1706,8 +1714,7 @@ class Component extends DCLogic {
     const cur = current(c), diff = [];
     for (const k in cur) if (sent[k] === undefined || !near(sent[k], cur[k])) { sent[k] = cur[k]; diff.push({ id: k, v: cur[k] }); }
     if (diff.length) call('setParams', diff);
-    const z = c.state.uiSize || 1;
-    if (z !== lastZoom) { lastZoom = z; if (!fromHost) call('setSize', Math.round(BW * z), Math.round(BH * z)); }
+    fitWindow(c);
     // TRIGGER NOTE in the design plays a real note at the scale's root (C2 + key)
     const t = c.state.t;
     if (t >= 0 && lastT < 0) { const key = 36 + (c.state.v.key || 0); call('note', 1, key, 0.8); setTimeout(() => call('note', 0, key, 0), c.gate()); }
@@ -1738,7 +1745,8 @@ class Component extends DCLogic {
   if (J) {
     J.backend.addEventListener('params', (m) => applyFromPlugin(c, m));
     J.backend.addEventListener('hostSize', ({ w }) => { const z = Math.max(0.3, Math.min(1.5, w / BW)); fromHost = true; lastZoom = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
-    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; });
+    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
+    if (document.fonts) document.fonts.ready.then(() => { if (ready) { lastSize = ''; fitWindow(c); } });
   } else ready = true;
 })();
 </script>

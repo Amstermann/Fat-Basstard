@@ -9,7 +9,7 @@
   if (J) J.backend.addEventListener('__juce__complete', ({ promiseId, result }) => { const r = waiting.get(promiseId); if (r) { waiting.delete(promiseId); r(result); } });
   const call = (name, ...params) => new Promise((res) => { if (!J) return res(null); const id = nextId++; waiting.set(id, res); J.backend.emitEvent('__juce__invoke', { name, params, resultId: id }); });
 
-  const BW = 3100, BH = 2240;
+  const BW = 3100;
   // design ids that exist in the plugin today (the rest of the design's controls are not wired to sound yet)
   const PLUGIN = ['wave', 'unison', 'detune', 'width', 'pw', 'sync', 'drift', 'fold', 'obLevel', 'obWave', 'obOct', 'obSemi', 'obFine', 'obFm', 'ring', 'subOsc', 'subOscOct', 'noise',
     'subLevel', 'subOct', 'split', 'cutoff', 'res', 'fmode', 'ffb', 'bassComp', 'keyTrack', 'fenvAmt', 'velCut', 'obCut', 'preDrive', 'dtype', 'drive', 'penv', 'penvDec', 'glide', 'glideCurve',
@@ -26,6 +26,14 @@
       velSens: A.vel * 100, retrig: A.retrig ? 1 : 0, legato: A.legato ? 1 : 0, fAttack: f.at, fDecay: f.de, fSustain: f.su * 100, fRelease: f.re, fLoop: F.loop ? 1 : 0 });
     return out;
   }
+  // the plugin window is as tall as the content (it changes when windows switch between BASIC and FULL)
+  let lastSize = '';
+  function fitWindow(c) {
+    const root = document.querySelector('#dc-root > div'); if (!root) return;
+    const z = c.state.uiSize || 1, h = Math.ceil(root.getBoundingClientRect().height / (parseFloat(root.style.zoom) || 1));
+    const w = Math.round(BW * z), hz = Math.round(h * z), key = w + 'x' + hz;
+    if (h > 0 && key !== lastSize) { lastSize = key; lastZoom = z; call('setSize', w, hz); }
+  }
   const sent = {}; let fromHost = false, lastZoom = null, lastT = -1, ready = false;
   const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b));
 
@@ -34,8 +42,7 @@
     const cur = current(c), diff = [];
     for (const k in cur) if (sent[k] === undefined || !near(sent[k], cur[k])) { sent[k] = cur[k]; diff.push({ id: k, v: cur[k] }); }
     if (diff.length) call('setParams', diff);
-    const z = c.state.uiSize || 1;
-    if (z !== lastZoom) { lastZoom = z; if (!fromHost) call('setSize', Math.round(BW * z), Math.round(BH * z)); }
+    fitWindow(c);
     // TRIGGER NOTE in the design plays a real note at the scale's root (C2 + key)
     const t = c.state.t;
     if (t >= 0 && lastT < 0) { const key = 36 + (c.state.v.key || 0); call('note', 1, key, 0.8); setTimeout(() => call('note', 0, key, 0), c.gate()); }
@@ -66,6 +73,7 @@
   if (J) {
     J.backend.addEventListener('params', (m) => applyFromPlugin(c, m));
     J.backend.addEventListener('hostSize', ({ w }) => { const z = Math.max(0.3, Math.min(1.5, w / BW)); fromHost = true; lastZoom = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
-    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; });
+    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
+    if (document.fonts) document.fonts.ready.then(() => { if (ready) { lastSize = ''; fitWindow(c); } });
   } else ready = true;
 })();
