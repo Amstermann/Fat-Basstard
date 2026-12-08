@@ -12,3 +12,7 @@ Amstermann dark series, first audio plugin: a mono EDM bass synth (VST3, JUCE 8.
     cmake --build build --config Release --target Tofalos_VST3 EngineTest
 
 JUCE is used from `./JUCE` if present, otherwise downloaded. GitHub Actions builds Windows and macOS VST3s on every push (Actions tab → artifacts).
+
+## Visualizer
+
+`visualizer/` holds a browser prototype that turns audio into reactive visuals. See [visualizer/README.md](visualizer/README.md).
