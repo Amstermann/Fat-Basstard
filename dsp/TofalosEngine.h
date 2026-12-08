@@ -69,6 +69,9 @@ struct Params {
     float glideMs = 80.f; bool portamento = false; GlideCurve glideCurve = GlideCurve::Exp;
     float bendRange = 2.f;
     float master = 0.7f;
+    // window power switches (the number badge in the UI): off = that section is muted or bypassed
+    bool oscAOn = true, mixOn = true, oscBOn = true, noiseOn = true, subOn = true, pitchOn = true,
+         driveOn = true, filterOn = true, envOn = true, lfoOn = true, outOn = true;
 };
 
 // ---------- building blocks ----------
@@ -278,6 +281,7 @@ public:
         const float uniGain = 0.8f / std::sqrt((float)U);
         for (int i = 0; i < n; ++i) {
             // pitch: glide, bend, vibrato, pitch env
+            if (!p.pitchOn) curSemi = targetSemi;
             if (curSemi != targetSemi) {
                 if (p.glideCurve == GlideCurve::Exp) {
                     const float c = 1.f - std::exp(-invSr * 1000.f / std::max(p.glideMs / 3.f, 0.1f));
@@ -289,18 +293,18 @@ public:
             }
             pitchEnv *= std::exp(-invSr * 1000.f / std::max(p.pitchEnvDecay, 1.f) * 3.f);
             vibPhase += p.vibRate * invSr; if (vibPhase >= 1.f) vibPhase -= 1.f;
-            const float semi = curSemi + bend * p.bendRange + p.pitchEnvSemis * pitchEnv
-                             + p.vibCents * 0.01f * std::sin(kTwoPi * vibPhase);
+            const float semi = curSemi + bend * p.bendRange + (p.pitchOn ? p.pitchEnvSemis * pitchEnv
+                             + p.vibCents * 0.01f * std::sin(kTwoPi * vibPhase) : 0.f);
             const float f = 440.f * std::exp2((semi - 69.f) / 12.f);
 
             // osc B
             const float fB = f * std::exp2(p.oscBOct + p.oscBSemi / 12.f + p.oscBFine / 1200.f);
-            const float b = oscB.process(p.oscBWave, fB, sr, p.pulseWidth, 1.f);
+            const float b = p.oscBOn ? oscB.process(p.oscBWave, fB, sr, p.pulseWidth, 1.f) : 0.f;
 
             // unison osc A with linear FM from osc B
             float mL = 0, mR = 0, monoA = 0;
             const float fA = std::max(1.f, f * (1.f + p.oscBtoAFm * b));
-            for (int v = 0; v < U; ++v) {
+            for (int v = 0; p.oscAOn && v < U; ++v) {
                 const float x = U < 2 ? 0.f : (float)v / (U - 1) * 2.f - 1.f;
                 const float cents = x * p.detuneCents + driftC[v];
                 const float s = uni[v].process(p.wave, fA * std::exp2(cents / 1200.f), sr, p.pulseWidth, p.syncRatio);
@@ -312,43 +316,47 @@ public:
             // extra sources, mono
             const float subSq = subOsc.process(Wave::Square, f * std::exp2((float)p.subOscOct), sr, 0.5f, 1.f);
             float extra = b * p.oscBLevel * 0.5f + monoA * b * p.ringLevel * 0.8f + subSq * p.subOscLevel * 0.5f
-                        + rng.next() * p.noiseLevel * 0.35f;
+                        + (p.noiseOn ? rng.next() * p.noiseLevel * 0.35f : 0.f);
             float xs[2] = { mL + extra, mR + extra };
 
             // envelopes and modulation
-            const float aEnv = ampEnv.process(sr, p.aDelay, p.aAttack, p.aHold, p.aDecay, p.aSustain, p.aRelease,
+            const float aEnvRaw = ampEnv.process(sr, p.aDelay, p.aAttack, p.aHold, p.aDecay, p.aSustain, p.aRelease,
                                               p.aAttackCurve, p.aDecayCurve, p.aReleaseCurve, false);
             const float fEnv = filtEnv.process(sr, p.aDelay, p.fAttack, 0.f, p.fDecay, p.fSustain, p.fRelease,
-                                               Curve::Lin, Curve::Exp, Curve::Exp, p.fLoop);
+                                               Curve::Lin, Curve::Exp, Curve::Exp, p.fLoop) * (p.envOn ? 1.f : 0.f);
+            // envelopes off: a plain gate with a 3 ms ramp instead of the amp envelope
+            gateLv += ((held > 0 ? 1.f : 0.f) - gateLv) * (1.f - std::exp(-invSr / 0.003f));
+            const float aEnv = p.envOn ? aEnvRaw : gateLv;
             if (lfoFade < 1.f) lfoFade = std::min(1.f, lfoFade + invSr * 1000.f / std::max(p.lfoFadeMs, 1.f));
-            const float lfoV = lfo.process(p.lfoShape, lfoHz, sr) * lfoFade;
+            const float lfoV = lfo.process(p.lfoShape, lfoHz, sr) * lfoFade * (p.lfoOn ? 1.f : 0.f);
             const float oct = p.filterEnvAmt * fEnv + (p.lfoDepth + modWheel * 2.f) * lfoV
                             - p.velToCutoff * (1.f - vel) + p.oscBtoCutoff * b
                             + p.keyTrack * (semi - 36.f) / 12.f;
             const float fc = p.cutoff * std::exp2(oct);
 
             // mid chain, stereo: each side through its own filter so the unison spread survives
-            const float midOut = aEnv * p.midLevel * 0.75f;
+            const float midOut = p.mixOn ? aEnv * p.midLevel * 0.75f : 0.f;
             float o[2];
             for (int c = 0; c < 2; ++c) {
                 float m = xs[c];
                 if (p.fold > 0.f) m = std::sin(m * (1.f + p.fold * 5.f) * kPi * 0.5f);
-                if (p.preDrive > 0.f) { const float k = 1.f + p.preDrive * 8.f; m = std::tanh(k * m) / std::tanh(k) / (1.f + p.preDrive * 2.5f); }
+                if (p.driveOn && p.preDrive > 0.f) { const float k = 1.f + p.preDrive * 8.f; m = std::tanh(k * m) / std::tanh(k) / (1.f + p.preDrive * 2.5f); }
                 m = hp[c].process(m, p.split, sr);
-                m = ladder[c].process(m, fc, p.resonance, p.filterMode, sr, p.filterFeedback * 0.9f, p.resBassComp);
-                m = driveShape(p.driveType, m * (p.drive > 0 ? 0.5f + p.drive : 1.f), p.drive);
+                if (p.filterOn) m = ladder[c].process(m, fc, p.resonance, p.filterMode, sr, p.filterFeedback * 0.9f, p.resBassComp);
+                if (p.driveOn) m = driveShape(p.driveType, m * (p.drive > 0 ? 0.5f + p.drive : 1.f), p.drive);
                 o[c] = m * midOut;
             }
             float oL = o[0], oR = o[1];
 
             // sub layer: pure sine, mono
             subPhase += f * std::exp2((float)p.subOct) * invSr; if (subPhase >= 1.f) subPhase -= 1.f;
-            const float sub = std::sin(kTwoPi * subPhase) * aEnv * p.subLevel * 0.6f;
+            const float sub = p.subOn ? std::sin(kTwoPi * subPhase) * aEnv * p.subLevel * 0.6f : 0.f;
             oL += sub; oR += sub;
 
             // DC blocker (rectifier, pulse) + master + gentle soft limit
             oL = dcBlock(oL, dcxL, dcL); oR = dcBlock(oR, dcxR, dcR);
-            L[i] = softLimit(oL * p.master); R[i] = softLimit(oR * p.master);
+            const float mg = p.outOn ? p.master : 0.f;
+            L[i] = softLimit(oL * mg); R[i] = softLimit(oR * mg);
         }
     }
 
@@ -359,7 +367,7 @@ private:
     float curSemi = 36, targetSemi = 36, glideFrom = 36, glideT = 1, pitchEnv = 0, vibPhase = 0, subPhase = 0, lfoFade = 1;
     bool played = false;
     int stack[16] = {0}; int held = 0;
-    float dcL = 0, dcR = 0, dcxL = 0, dcxR = 0;
+    float dcL = 0, dcR = 0, dcxL = 0, dcxR = 0, gateLv = 0;
 
     void pushNote(int n) { removeNote(n); if (held < 16) stack[held++] = n; }
     void removeNote(int n) { int j = 0; for (int i = 0; i < held; ++i) if (stack[i] != n) stack[j++] = stack[i]; held = j; }

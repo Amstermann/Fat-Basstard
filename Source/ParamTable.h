@@ -107,6 +107,19 @@ inline const std::vector<ParamDef>& paramTable() {
         // output
         { "midLevel", "Mid level", S::Master, K::Float, 0, 100, 60, 1, -1, {}, " %", [](Params& p, float v) { p.midLevel = v / 100.f; } },
         { "master", "Master", S::Master, K::Float, 0, 100, 70, 1, -1, {}, " %", [](Params& p, float v) { p.master = v / 100.f; } },
+        // window power switches (number badges)
+        { "winOscA", "OSC A on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.oscAOn = v > 0.5f; } },
+        { "winMix", "A/B mix on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.mixOn = v > 0.5f; } },
+        { "winOscB", "OSC B on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.oscBOn = v > 0.5f; } },
+        { "winNoise", "Noise on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.noiseOn = v > 0.5f; } },
+        { "winSub", "Sub on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.subOn = v > 0.5f; } },
+        { "winPitch", "Pitch on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.pitchOn = v > 0.5f; } },
+        { "winDrive", "Drive on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.driveOn = v > 0.5f; } },
+        { "winFilter", "Filter on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.filterOn = v > 0.5f; } },
+        { "winEnv", "Envelopes on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.envOn = v > 0.5f; } },
+        { "winLfo", "LFO on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.lfoOn = v > 0.5f; } },
+        { "winOut", "Output on", S::Master, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.outOn = v > 0.5f; } },
+        { "winFx", "Effects on", S::Fx, K::Bool, 0, 1, 1, 1, -1, {}, "", [](Params& p, float v) { p.fx.enabled = v > 0.5f; } },
         // effects (order set from the UI)
         { "crOn", "Bit-crush", S::Fx, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fx.on[kCrush] = v > 0.5f; } },
         { "crBits", "Bits", S::Fx, K::Float, 1, 16, 12, 0.01f, -1, {}, "", [](Params& p, float v) { p.fx.crBits = v; } },

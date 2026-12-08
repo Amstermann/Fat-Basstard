@@ -20,6 +20,7 @@ inline const char* fxKey(int u) {
 
 struct FxParams {
     bool on[kFxCount] = {};
+    bool enabled = true;   // EFFECTS window power switch
     float crBits = 12, crRateKHz = 48, crMix = 0.5f;
     float psSemi = 12, psFine = 0, psMix = 0.5f;
     float cbFreq = 440, cbFb = 0.6f, cbMix = 0.4f;
@@ -133,6 +134,7 @@ public:
 
     void process(float* L, float* R, int n) {
         bool any = false; for (bool b : p.on) any = any || b;
+        any = any && p.enabled;
         const double dBeat = tempo / 60.0 / sr;
         if (!any) { beat += dBeat * n; return; }
         const float spb = (float)(60.0 / tempo * sr);   // samples per beat

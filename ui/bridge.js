@@ -20,12 +20,17 @@
   const real = (id, n) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewV(d[4], d[5], d[7], n) : d[3] === 'b' ? (n ? 1 : 0) : n; };
   const norm = (id, r) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], Math.max(d[4], Math.min(d[5], r))) : d[3] === 'b' ? r > 0.5 : Math.round(r); };
 
+  // window power switches (number badges) -> plugin bypass/mute parameters
+  const WIN = [['OSC A', 'winOscA'], ['A / B MIX', 'winMix'], ['OSC B', 'winOscB'], ['NOISE', 'winNoise'], ['SUB', 'winSub'], ['PITCH · GLIDE', 'winPitch'],
+    ['DRIVE', 'winDrive'], ['FILTER', 'winFilter'], ['ENVELOPES', 'winEnv'], ['LFO', 'winLfo'], ['EFFECTS', 'winFx'], ['OUTPUT', 'winOut']];
   function current(c) {
     const out = {}, V = c.state.v;
     for (const id of PLUGIN) if (D[id]) out[id] = real(id, V[id]);
     const a = c.ms('amp'), f = c.ms('filt'), A = c.state.amp, F = c.state.filt;
     Object.assign(out, { aDelay: a.dl, aAttack: a.at, aHold: a.ho, aDecay: a.de, aSustain: a.su * 100, aRelease: a.re, aAtkCurve: A.ac, aDecCurve: A.dc, aRelCurve: A.rc,
       velSens: A.vel * 100, retrig: A.retrig ? 1 : 0, legato: A.legato ? 1 : 0, fAttack: f.at, fDecay: f.de, fSustain: f.su * 100, fRelease: f.re, fLoop: F.loop ? 1 : 0 });
+    const W = c.state.winOff || {};
+    for (const [t, id] of WIN) out[id] = W[t] ? 0 : 1;
     return out;
   }
   // the plugin window is as tall as the content (it changes when windows switch between BASIC and FULL)
@@ -55,9 +60,11 @@
   };
 
   function applyFromPlugin(c, m) {
-    const v = { ...c.state.v }, amp = { ...c.state.amp }, filt = { ...c.state.filt };
+    const v = { ...c.state.v }, amp = { ...c.state.amp }, filt = { ...c.state.filt }; let winOff = null;
     for (const k in m) {
       const r = +m[k]; sent[k] = r;
+      const wt = WIN.find((x) => x[1] === k);
+      if (wt) { winOff = winOff || { ...(c.state.winOff || {}) }; winOff[wt[0]] = r < 0.5; continue; }
       if (D[k]) v[k] = norm(k, r);
       else switch (k) {
         case 'aDelay': amp.dl = eP('dl', r); break; case 'aAttack': amp.at = eP('at', r); break; case 'aHold': amp.ho = eP('ho', r); break;
@@ -68,7 +75,7 @@
         case 'fRelease': filt.re = eP('re', r); break; case 'fLoop': filt.loop = r > 0.5; break;
       }
     }
-    c.noHist = true; c.setState({ v, amp, filt }); c.noHist = false;
+    c.noHist = true; c.setState(winOff ? { v, amp, filt, winOff } : { v, amp, filt }); c.noHist = false;
     // values the design keeps finer than the plugin (e.g. 15 waves vs 6) are re-read, not echoed back
     queueMicrotask(() => { const cur = current(c); for (const k in m) sent[k] = cur[k] !== undefined && !near(cur[k], +m[k]) ? cur[k] : +m[k]; });
   }

@@ -144,7 +144,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <sc-if value="{{m.isMod}}" hint-placeholder-val="{{ true }}">
 <div style="{{m.style}}">
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; row-gap: 10px; border-bottom: 2px solid #1C1B19; padding-bottom: 3px">
-<span style="font-size: 12px; font-weight: 800; color: #1C1B19; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; box-sizing: border-box">{{m.num}}</span>
+<button class="tf-btn" onClick="{{m.powFlip}}" aria-pressed="{{m.powOn}}" aria-label="{{m.powName}}" title="{{m.powName}}" style="{{m.numStyle}}">{{m.num}}</button>
 <h3 style="margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .08em">{{m.title}}</h3>
 <span style="font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #3A2C00; margin-left: auto">{{m.sub}}</span>
 <sc-if value="{{m.hasLock}}" hint-placeholder-val="{{ true }}"><button class="tf-btn" onClick="{{m.lockFlip}}" aria-pressed="{{m.locked}}" aria-label="{{m.lockName}}" title="{{m.lockName}}" style="{{m.lockStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="{{m.shackle}}" fill="none" stroke="{{m.lockCol}}" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{m.lockCol}}"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg></button>
@@ -529,7 +529,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <sc-for list="{{m.mods}}" as="m2" hint-placeholder-count="2">
 <div style="{{m2.style}}">
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; row-gap: 10px; border-bottom: 2px solid #1C1B19; padding-bottom: 3px">
-<span style="font-size: 12px; font-weight: 800; color: #1C1B19; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; box-sizing: border-box">{{m2.num}}</span>
+<button class="tf-btn" onClick="{{m2.powFlip}}" aria-pressed="{{m2.powOn}}" aria-label="{{m2.powName}}" title="{{m2.powName}}" style="{{m2.numStyle}}">{{m2.num}}</button>
 <h3 style="margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .08em">{{m2.title}}</h3>
 <span style="font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #3A2C00; margin-left: auto">{{m2.sub}}</span>
 <sc-if value="{{m2.hasLock}}" hint-placeholder-val="{{ true }}"><button class="tf-btn" onClick="{{m2.lockFlip}}" aria-pressed="{{m2.locked}}" aria-label="{{m2.lockName}}" title="{{m2.lockName}}" style="{{m2.lockStyle}}"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="{{m2.shackle}}" fill="none" stroke="{{m2.lockCol}}" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="{{m2.lockCol}}"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg></button>
@@ -1221,7 +1221,7 @@ class Component extends DCLogic {
     const v = {};
     for (const d of DEFS) v[d[0]] = d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], d[6]) : d[3] === 'c' || d[3] === 'm' ? d[6] : !!d[6];
     this.state = {
-      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: {}, dice: {}, fxLocks: {}, favs: {}, recent: [], pbNode: 'all', saveOpen: false, saveName: '', saveBank: 'My Sounds', saveCat: 'Bass', fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
+      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: {}, dice: {}, fxLocks: {}, winOff: {}, favs: {}, recent: [], pbNode: 'all', saveOpen: false, saveName: '', saveBank: 'My Sounds', saveCat: 'Bass', fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
       amp: { dl: eP('dl', 0), at: eP('at', 30), ho: eP('ho', 60), de: eP('de', 400), su: 0.55, re: eP('re', 500), ac: 0, dc: 1, rc: 1, vel: 0, retrig: true, legato: true },
       filt: { dl: 0, ho: 0, at: eP('at', 3), de: eP('de', 300), su: 0.4, re: eP('re', 150), loop: false },
     };
@@ -1382,7 +1382,13 @@ class Component extends DCLogic {
     const gUI = (title) => { const has = G_WIN.includes(title) && !(title === 'GRAPHIC EQ' && !this.state.geqFull), hid = has && !!(this.state.gHide || {})[title], v = view('gHide', title);
       return { hasG: has, gShow: !hid, gHid: hid, gName: (hid ? 'Show ' : 'Hide ') + title + ' graph', gFlip: () => this.setState({ gHide: { ...(this.state.gHide || {}), [title]: !hid } }),
         gStyle: v.viewStyle.replace('; box-shadow: 0 0 0 2px #FFB43A66 inset', '') + '; width: 22px; padding: 2px' + (hid ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), gLens: hid ? v.viewLens.replace(/background: #2E2A20; color: #7A7464/, 'background: #FFB43A; color: #1C1B19; box-shadow: 0 0 6px #FFB43A99').replace('padding: 0 7px', 'padding: 0; width: 100%') : v.viewLens.replace(/background: #FFB43A; color: #1C1B19; box-shadow: 0 0 6px #FFB43A99/, 'background: #2E2A20; color: #7A7464').replace('padding: 0 7px', 'padding: 0; width: 100%') }; };
-    const mod = (num, title, sub, flex, blocks, f) => { const g = gUI(title); return { isMod: true, num, title, sub, blocks: g.gHid ? blocks.map((b) => (b && b.hasScreen ? { ...b, hasScreen: false } : b)) : blocks, style: PANEL + 'flex: ' + flex, body: ROW, ...lockUI(title), ...g, ...(f || {}) }; };
+    // number badge = window power switch: off = muted / bypassed and its graph stopped (red inside the circle)
+    const powUI = (title) => { const off = !!(this.state.winOff || {})[title];
+      return { powOn: !off, powName: (off ? 'Turn on ' : 'Turn off (mute) ') + title, powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), [title]: !off } }),
+        numStyle: 'font-size: 12px; font-weight: 800; color: ' + (off ? '#FFE9E0' : '#1C1B19') + '; background: ' + (off ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (off ? '; box-shadow: 0 0 6px #D8261C99' : '') }; };
+    const mod = (num, title, sub, flex, blocks, f) => { const g = gUI(title), off = !!(this.state.winOff || {})[title];
+      const bl = g.gHid ? blocks.map((b) => (b && b.hasScreen ? { ...b, hasScreen: false } : b)) : off ? blocks.map((b) => (b && b.hasScreen ? { ...b, pts: '0,30 240,30' } : b)) : blocks;
+      return { isMod: true, num, title, sub, blocks: bl, style: PANEL + 'flex: ' + flex, body: ROW, ...lockUI(title), ...g, ...powUI(title), ...(f || {}) }; };
     const A = { isArrow: true }, G = { isGap: true }, stack = (mods) => ({ isStack: true, mods });
     const oscA = wavePts(V.wave, 240, 60, 2, this.val('oaPhase') / 360, this.val('oaShape') / 100, this.val('oaBlend') / 100);
     const oscB = wavePts(V.obWave, 240, 60, 2, this.val('obPhase') / 360, this.val('obShape') / 100, this.val('obBlend') / 100);
@@ -1548,7 +1554,8 @@ class Component extends DCLogic {
       a += gB * (this.val('obLevel') / 100) * harmAmp(V.obWave, k, 0.5) * mag;
       amps.push(a);
     }
-    const subA = (this.val('subLevel') / 100), midA = this.val('midLevel') / 100 * Math.pow(10, this.val('fPost') / 20), drv = this.val('drive') / 100;
+    const wOff = st.winOff || {}, midOn = !wOff['A / B MIX'] && !(wOff['OSC A'] && wOff['OSC B']);
+    const subA = wOff.SUB ? 0 : (this.val('subLevel') / 100), midA = midOn ? this.val('midLevel') / 100 * Math.pow(10, this.val('fPost') / 20) : 0, drv = wOff.DRIVE ? 0 : this.val('drive') / 100;
     const subRatio = V.subOct === 0 ? 0.5 : 1;
     const raw = [];
     let peak = 0.001;
@@ -1561,8 +1568,8 @@ class Component extends DCLogic {
       x = Math.tanh(x * (1 + drv * 5)) / Math.tanh(1 + drv * 5);
       raw.push(x); peak = Math.max(peak, Math.abs(x));
     }
-    const master = this.val('master') / 100, outLvl = aL * master;
-    const lv = (playing ? aL : 0.05) * (route & 4 ? 1 + 0.3 * lfoNow * Math.min(1, lfoDepth) : 1), sg = this.val('scGain');
+    const master = wOff.OUTPUT ? 0 : this.val('master') / 100, outLvl = aL * master;
+    const lv = wOff.SCOPE ? 0 : (playing ? aL : 0.05) * (route & 4 ? 1 + 0.3 * lfoNow * Math.min(1, lfoDepth) : 1), sg = this.val('scGain');
     const trace = raw.map((x, i) => (i * 2).toFixed(1) + ',' + Math.max(2, Math.min(258, 130 - 110 * sg * lv * x / peak)).toFixed(1)).join(' ');
     let scopeGrid = ''; for (let x = 0; x <= 400; x += 40) scopeGrid += 'M' + x + ' 0 V260 '; for (let y = 10; y <= 260; y += 40) scopeGrid += 'M0 ' + y + ' H400 ';
     const maxA = Math.max(subA, ...amps.map((a) => a * midA), 0.001);
@@ -1588,7 +1595,7 @@ class Component extends DCLogic {
       }
       return s;
     };
-    const jit = (k) => 0.95 + 0.05 * Math.sin(st.phase * 80 + k);
+    const jit = (k) => (wOff.LEVELS ? 0 : 0.95 + 0.05 * Math.sin(st.phase * 80 + k));
     const dbs = (x) => x < 0.003 ? '-inf' : (20 * Math.log10(x)).toFixed(1) + ' dB';
     const subM = aL * subA * jit(1), midM = aL * midA * Math.min(1, 0.4 + Math.max(...amps)) * jit(2), outL = outLvl * jit(3), outR = outLvl * (1 - 0.06 * spread) * jit(4);
     const hMeters = [['SUB', subM], ['MID', midM], ['OUT', Math.max(outL, outR)]].map(([label, x]) => ({ label, db: dbs(x), ...meter(x, 22, false, 300, 12) }));
@@ -1784,12 +1791,17 @@ class Component extends DCLogic {
   const real = (id, n) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewV(d[4], d[5], d[7], n) : d[3] === 'b' ? (n ? 1 : 0) : n; };
   const norm = (id, r) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], Math.max(d[4], Math.min(d[5], r))) : d[3] === 'b' ? r > 0.5 : Math.round(r); };
 
+  // window power switches (number badges) -> plugin bypass/mute parameters
+  const WIN = [['OSC A', 'winOscA'], ['A / B MIX', 'winMix'], ['OSC B', 'winOscB'], ['NOISE', 'winNoise'], ['SUB', 'winSub'], ['PITCH · GLIDE', 'winPitch'],
+    ['DRIVE', 'winDrive'], ['FILTER', 'winFilter'], ['ENVELOPES', 'winEnv'], ['LFO', 'winLfo'], ['EFFECTS', 'winFx'], ['OUTPUT', 'winOut']];
   function current(c) {
     const out = {}, V = c.state.v;
     for (const id of PLUGIN) if (D[id]) out[id] = real(id, V[id]);
     const a = c.ms('amp'), f = c.ms('filt'), A = c.state.amp, F = c.state.filt;
     Object.assign(out, { aDelay: a.dl, aAttack: a.at, aHold: a.ho, aDecay: a.de, aSustain: a.su * 100, aRelease: a.re, aAtkCurve: A.ac, aDecCurve: A.dc, aRelCurve: A.rc,
       velSens: A.vel * 100, retrig: A.retrig ? 1 : 0, legato: A.legato ? 1 : 0, fAttack: f.at, fDecay: f.de, fSustain: f.su * 100, fRelease: f.re, fLoop: F.loop ? 1 : 0 });
+    const W = c.state.winOff || {};
+    for (const [t, id] of WIN) out[id] = W[t] ? 0 : 1;
     return out;
   }
   // the plugin window is as tall as the content (it changes when windows switch between BASIC and FULL)
@@ -1819,9 +1831,11 @@ class Component extends DCLogic {
   };
 
   function applyFromPlugin(c, m) {
-    const v = { ...c.state.v }, amp = { ...c.state.amp }, filt = { ...c.state.filt };
+    const v = { ...c.state.v }, amp = { ...c.state.amp }, filt = { ...c.state.filt }; let winOff = null;
     for (const k in m) {
       const r = +m[k]; sent[k] = r;
+      const wt = WIN.find((x) => x[1] === k);
+      if (wt) { winOff = winOff || { ...(c.state.winOff || {}) }; winOff[wt[0]] = r < 0.5; continue; }
       if (D[k]) v[k] = norm(k, r);
       else switch (k) {
         case 'aDelay': amp.dl = eP('dl', r); break; case 'aAttack': amp.at = eP('at', r); break; case 'aHold': amp.ho = eP('ho', r); break;
@@ -1832,7 +1846,7 @@ class Component extends DCLogic {
         case 'fRelease': filt.re = eP('re', r); break; case 'fLoop': filt.loop = r > 0.5; break;
       }
     }
-    c.noHist = true; c.setState({ v, amp, filt }); c.noHist = false;
+    c.noHist = true; c.setState(winOff ? { v, amp, filt, winOff } : { v, amp, filt }); c.noHist = false;
     // values the design keeps finer than the plugin (e.g. 15 waves vs 6) are re-read, not echoed back
     queueMicrotask(() => { const cur = current(c); for (const k in m) sent[k] = cur[k] !== undefined && !near(cur[k], +m[k]) ? cur[k] : +m[k]; });
   }
