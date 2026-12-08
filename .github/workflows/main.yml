@@ -1,0 +1,35 @@
+name: Build Tofalos VST3
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --target Tofalos_VST3 EngineTest
+
+      - name: Engine tests
+        run: |
+          if [ -f build/Release/EngineTest.exe ]; then build/Release/EngineTest.exe; else build/EngineTest; fi
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Tofalos-VST3-${{ runner.os }}
+          path: build/Tofalos_artefacts/Release/VST3/
