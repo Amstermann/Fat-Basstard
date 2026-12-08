@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tofalos Visualizer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #ui { position: fixed; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 24px); }
+  #ui button, #ui label { background: rgba(20,20,20,.75); color: #eee; border: 1px solid #444; border-radius: 4px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  #ui button:hover, #ui label:hover { border-color: #888; }
+  #ui input[type=file] { display: none; }
+  #hud { position: fixed; left: 12px; bottom: 12px; font: 12px/1.5 ui-monospace, monospace; background: rgba(0,0,0,.55); padding: 6px 10px; border-radius: 4px; white-space: pre; }
+  #msg { color: #f88; }
+  audio { position: fixed; right: 12px; bottom: 12px; width: 280px; display: none; }
+  body.hide-ui #ui, body.hide-ui #hud, body.hide-ui audio { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui">
+  <button id="btnMic" title="Microphone, line-in or audio interface input">Audio input</button>
+  <label title="Play an audio file">Audio file<input id="file" type="file" accept="audio/*"></label>
+  <button id="btnTest" title="Built-in VCO/VCF/VCA test patch">Test patch</button>
+  <button id="btnStop">Stop</button>
+  <button id="btnPreset" title="Next preset (P)">Preset</button>
+  <span id="msg"></span>
+</div>
+<div id="hud"></div>
+<audio id="player" controls></audio>
+
+<script src="audio.js"></script>
+<script src="visuals.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const msg = t => { $('msg').textContent = t || ''; };
+
+  const audio = new AudioEngine();
+  let visuals;
+  try {
+    visuals = new Visuals($('view'));
+  } catch (e) {
+    msg(e.message);
+    return;
+  }
+  const updatePresetLabel = () => { $('btnPreset').textContent = 'Preset: ' + visuals.preset.name; };
+  updatePresetLabel();
+
+  async function run(fn) {
+    msg('');
+    try { await fn(); } catch (e) { msg(e.message || String(e)); }
+  }
+
+  $('btnMic').onclick = () => run(async () => { $('player').style.display = 'none'; await audio.useMic(); });
+  $('btnTest').onclick = () => run(() => { $('player').style.display = 'none'; audio.useTestPatch(); });
+  $('btnStop').onclick = () => { audio._stopCurrent(); $('player').style.display = 'none'; msg(''); };
+  $('btnPreset').onclick = () => { visuals.nextPreset(); updatePresetLabel(); };
+  $('file').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    run(async () => { $('player').style.display = 'block'; await audio.useFile(file, $('player')); });
+    e.target.value = '';
+  };
+
+  // Keys: P / Shift+P presets, H hide UI, F fullscreen.
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'p') { visuals.nextPreset(e.shiftKey ? -1 : 1); updatePresetLabel(); }
+    else if (k === 'h') document.body.classList.toggle('hide-ui');
+    else if (k === 'f') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    }
+  });
+
+  const hud = $('hud');
+  const bar = v => '#'.repeat(Math.round(Math.min(v, 3) * 6)).padEnd(18, '.');
+  let last = performance.now(), hudTimer = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const f = audio.update(dt);
+    visuals.render(dt, f, audio.sourceName === 'none' ? null : audio.wave);
+    if ((hudTimer += dt) > 0.1) {
+      hudTimer = 0;
+      hud.textContent =
+        'source ' + audio.sourceName + '   onsets ' + f.onsets + '\n' +
+        'level  ' + bar(f.level * 6) + '\n' +
+        'bass   ' + bar(f.bassAtt) + '\n' +
+        'mid    ' + bar(f.midAtt) + '\n' +
+        'treb   ' + bar(f.trebAtt) + '\n' +
+        'beat   ' + bar(f.beat * 3) + '\n' +
+        'keys: P preset, H hide, F fullscreen';
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.__viz = { audio, visuals }; // for debugging and automated tests
+})();
+</script>
+</body>
+</html>
