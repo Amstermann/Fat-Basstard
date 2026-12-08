@@ -44,6 +44,29 @@ target_compile_definitions(Tofalos PUBLIC TOFALOS_WEB_UI=1 JUCE_WEB_BROWSER=1 JU
 target_link_libraries(Tofalos PRIVATE TofalosFonts TofalosUI juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_extra
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
+# Tofalos Rack: the same synth (same sound engine and parameters) as a separate plugin with the rack-style window
+# (folding rack devices with a column of green displays, MONITOR panel), built by tools/build_ui.py rack.
+juce_add_plugin(TofalosRack
+    COMPANY_NAME "Amstermann"
+    PLUGIN_MANUFACTURER_CODE Amst
+    PLUGIN_CODE Tflr
+    FORMATS VST3
+    PRODUCT_NAME "Tofalos Rack"
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    VST3_CATEGORIES Instrument Synth
+    NEEDS_WEB_BROWSER TRUE
+    NEEDS_WEBVIEW2 TRUE
+    COPY_PLUGIN_AFTER_BUILD FALSE)
+juce_add_binary_data(TofalosRackUI HEADER_NAME TofalosUIData.h NAMESPACE TofalosUI SOURCES Resources/ui-rack/index.html)
+target_sources(TofalosRack PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/WebEditor.cpp)
+target_compile_definitions(TofalosRack PUBLIC TOFALOS_WEB_UI=1 TOFALOS_DESIGN_W=2100 TOFALOS_MAX_H=6000 JUCE_WEB_BROWSER=1 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1 JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TofalosRack PRIVATE TofalosFonts TofalosRackUI juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_extra
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
 # Offline tools: engine tests and the layout gallery renderer
 add_executable(EngineTest test/engine_test.cpp)
 option(TOFALOS_GALLERY "Build the layout gallery renderer" ON)

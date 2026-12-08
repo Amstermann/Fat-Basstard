@@ -24,7 +24,7 @@ jobs:
           python-version: '3.12'
 
       - name: Build the web UI page
-        run: python tools/build_ui.py
+        run: python tools/build_ui.py && python tools/build_ui.py rack
 
       - name: WebView2 SDK (Windows)
         if: runner.os == 'Windows'
@@ -36,7 +36,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOFALOS_GALLERY=OFF $EXTRA
 
       - name: Build
-        run: cmake --build build --config Release --target Tofalos_VST3 EngineTest
+        run: cmake --build build --config Release --target Tofalos_VST3 TofalosRack_VST3 EngineTest
 
       - name: Engine tests
         run: |
@@ -46,3 +46,8 @@ jobs:
         with:
           name: Tofalos-VST3-${{ runner.os }}
           path: build/Tofalos_artefacts/Release/VST3/
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: TofalosRack-VST3-${{ runner.os }}
+          path: build/TofalosRack_artefacts/Release/VST3/
