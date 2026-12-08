@@ -19,8 +19,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build the web UI page
+        run: python tools/build_ui.py
+
+      - name: WebView2 SDK (Windows)
+        if: runner.os == 'Windows'
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.1901.177 -OutputDirectory "$(cygpath -m "$GITHUB_WORKSPACE")/nuget"
+
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then EXTRA="-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$(cygpath -m "$GITHUB_WORKSPACE")/nuget"; fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOFALOS_GALLERY=OFF $EXTRA
 
       - name: Build
         run: cmake --build build --config Release --target Tofalos_VST3 EngineTest

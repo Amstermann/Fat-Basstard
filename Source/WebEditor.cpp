@@ -1,0 +1,118 @@
+#include "WebEditor.h"
+#include "TofalosUIData.h"
+
+namespace {
+std::optional<juce::WebBrowserComponent::Resource> uiResource(const juce::String& url) {
+    const auto path = url.fromFirstOccurrenceOf("/", false, false);
+    if (path.isEmpty() || path == "index.html") {
+        const auto* p = reinterpret_cast<const std::byte*>(TofalosUI::index_html);
+        return juce::WebBrowserComponent::Resource { std::vector<std::byte>(p, p + TofalosUI::index_htmlSize), "text/html" };
+    }
+    return std::nullopt;
+}
+}
+
+TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p), proc(p) {
+    using Opt = juce::WebBrowserComponent::Options;
+    auto options = Opt {}
+        .withBackend(Opt::Backend::webview2)
+        .withWinWebView2Options(Opt::WinWebView2 {}
+            .withUserDataFolder(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("TofalosWebView"))
+            .withStatusBarDisabled())
+        .withKeepPageLoadedWhenBrowserIsHidden()
+        .withNativeIntegrationEnabled()
+        .withResourceProvider([](const juce::String& url) { return uiResource(url); })
+        .withNativeFunction("ready", [this](const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            juce::DynamicObject::Ptr o = new juce::DynamicObject();
+            o->setProperty("params", allParams());
+            o->setProperty("scale", (double)proc.uiScale.load());
+            pageReady = true;
+            done(juce::var(o.get()));
+        })
+        .withNativeFunction("setParams", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            if (!args.isEmpty()) setParams(args[0]);
+            done({});
+        })
+        .withNativeFunction("setSize", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            if (args.size() >= 2) {
+                const int w = juce::jlimit(600, 4650, (int)args[0]);
+                proc.uiScale = (float)w / designW;
+                sizingFromPage = true;
+                setSize(w, juce::roundToInt(w * (double)designH / designW));
+                sizingFromPage = false;
+            }
+            done({});
+        })
+        .withNativeFunction("note", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            if (args.size() >= 3) {
+                const int key = juce::jlimit(0, 127, (int)args[1]);
+                auto m = (int)args[0] != 0 ? juce::MidiMessage::noteOn(1, key, juce::jlimit(0.01f, 1.f, (float)(double)args[2]))
+                                           : juce::MidiMessage::noteOff(1, key);
+                m.setTimeStamp(juce::Time::getMillisecondCounterHiRes() * 0.001);
+                proc.previewMidi.addMessageToQueue(m);
+            }
+            done({});
+        });
+
+    web = std::make_unique<juce::WebBrowserComponent>(options);
+    addAndMakeVisible(*web);
+    web->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
+
+    setResizable(true, true);
+    setResizeLimits(620, 448, 4650, 3360);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio((double)designW / designH);
+    const int w = juce::roundToInt(designW * juce::jlimit(0.2f, 1.5f, proc.uiScale.load()));
+    setSize(w, juce::roundToInt(w * (double)designH / designW));
+    startTimerHz(20);
+}
+
+TofalosWebEditor::~TofalosWebEditor() { stopTimer(); }
+
+void TofalosWebEditor::resized() {
+    if (web) web->setBounds(getLocalBounds());
+    if (!sizingFromPage && web && pageReady) {
+        proc.uiScale = (float)getWidth() / designW;
+        juce::DynamicObject::Ptr o = new juce::DynamicObject();
+        o->setProperty("w", getWidth()); o->setProperty("h", getHeight());
+        web->emitEventIfBrowserIsVisible("hostSize", juce::var(o.get()));
+    }
+}
+
+juce::var TofalosWebEditor::allParams() {
+    juce::DynamicObject::Ptr o = new juce::DynamicObject();
+    for (const auto& d : tofalos::paramTable()) {
+        if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(proc.apvts.getParameter(d.id))) {
+            const float v = prm->convertFrom0to1(prm->getValue());
+            o->setProperty(d.id, v); sent[d.id] = v;
+        }
+    }
+    return juce::var(o.get());
+}
+
+void TofalosWebEditor::setParams(const juce::var& list) {
+    if (!list.isArray()) return;
+    for (const auto& item : *list.getArray()) {
+        const juce::String id = item["id"].toString();
+        if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(proc.apvts.getParameter(id))) {
+            const auto& r = prm->getNormalisableRange();
+            const float v = juce::jlimit(r.start, r.end, (float)(double)item["v"]);
+            const float n = prm->convertTo0to1(v);
+            prm->beginChangeGesture(); prm->setValueNotifyingHost(n); prm->endChangeGesture();
+            sent[id] = prm->convertFrom0to1(prm->getValue());
+        }
+    }
+}
+
+// Automation, presets and host changes reach the page here.
+void TofalosWebEditor::timerCallback() {
+    if (!pageReady || !web) return;
+    juce::DynamicObject::Ptr o = new juce::DynamicObject(); bool any = false;
+    for (const auto& d : tofalos::paramTable()) {
+        if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(proc.apvts.getParameter(d.id))) {
+            const float v = prm->convertFrom0to1(prm->getValue());
+            auto it = sent.find(d.id);
+            if (it == sent.end() || std::abs(it->second - v) > 1e-5f * std::max(1.f, std::abs(v))) { o->setProperty(d.id, v); sent[d.id] = v; any = true; }
+        }
+    }
+    if (any) web->emitEventIfBrowserIsVisible("params", juce::var(o.get()));
+}

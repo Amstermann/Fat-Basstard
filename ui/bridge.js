@@ -1,0 +1,71 @@
+// Bridge between the design page and the plugin (JUCE 8 web view with native integration).
+// Page -> plugin: setParams([{id, v}]) with real values, setSize(w, h), note(on, key, velocity), ready().
+// Plugin -> page: events "params" ({id: realValue}) and "hostSize" ({w, h}).
+(function () {
+  'use strict';
+  const J = window.__JUCE__;
+  // native function calls, as JUCE's own javascript module does it
+  let nextId = 0; const waiting = new Map();
+  if (J) J.backend.addEventListener('__juce__complete', ({ promiseId, result }) => { const r = waiting.get(promiseId); if (r) { waiting.delete(promiseId); r(result); } });
+  const call = (name, ...params) => new Promise((res) => { if (!J) return res(null); const id = nextId++; waiting.set(id, res); J.backend.emitEvent('__juce__invoke', { name, params, resultId: id }); });
+
+  const BW = 3100, BH = 2240;
+  // design ids that exist in the plugin today (the rest of the design's controls are not wired to sound yet)
+  const PLUGIN = ['wave', 'unison', 'detune', 'width', 'pw', 'sync', 'drift', 'fold', 'obLevel', 'obWave', 'obOct', 'obSemi', 'obFine', 'obFm', 'ring', 'subOsc', 'subOscOct', 'noise',
+    'subLevel', 'subOct', 'split', 'cutoff', 'res', 'fmode', 'ffb', 'bassComp', 'keyTrack', 'fenvAmt', 'velCut', 'obCut', 'preDrive', 'dtype', 'drive', 'penv', 'penvDec', 'glide', 'glideCurve',
+    'porta', 'vibRate', 'vibDepth', 'bend', 'lfoShape', 'lfoSync', 'lfoDiv', 'lfoRate', 'lfoDepth', 'lfoPhase', 'lfoFade', 'midLevel', 'master'];
+  const D = {}; for (const d of DEFS) D[d[0]] = d;
+  const real = (id, n) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewV(d[4], d[5], d[7], n) : d[3] === 'b' ? (n ? 1 : 0) : n; };
+  const norm = (id, r) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], Math.max(d[4], Math.min(d[5], r))) : d[3] === 'b' ? r > 0.5 : Math.round(r); };
+
+  function current(c) {
+    const out = {}, V = c.state.v;
+    for (const id of PLUGIN) if (D[id]) out[id] = real(id, V[id]);
+    const a = c.ms('amp'), f = c.ms('filt'), A = c.state.amp, F = c.state.filt;
+    Object.assign(out, { aDelay: a.dl, aAttack: a.at, aHold: a.ho, aDecay: a.de, aSustain: a.su * 100, aRelease: a.re, aAtkCurve: A.ac, aDecCurve: A.dc, aRelCurve: A.rc,
+      velSens: A.vel * 100, retrig: A.retrig ? 1 : 0, legato: A.legato ? 1 : 0, fAttack: f.at, fDecay: f.de, fSustain: f.su * 100, fRelease: f.re, fLoop: F.loop ? 1 : 0 });
+    return out;
+  }
+  const sent = {}; let fromHost = false, lastZoom = null, lastT = -1, ready = false;
+  const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b));
+
+  window.__dcAfterRender = (c) => {
+    if (!ready) return;
+    const cur = current(c), diff = [];
+    for (const k in cur) if (sent[k] === undefined || !near(sent[k], cur[k])) { sent[k] = cur[k]; diff.push({ id: k, v: cur[k] }); }
+    if (diff.length) call('setParams', diff);
+    const z = c.state.uiSize || 1;
+    if (z !== lastZoom) { lastZoom = z; if (!fromHost) call('setSize', Math.round(BW * z), Math.round(BH * z)); }
+    // TRIGGER NOTE in the design plays a real note at the scale's root (C2 + key)
+    const t = c.state.t;
+    if (t >= 0 && lastT < 0) { const key = 36 + (c.state.v.key || 0); call('note', 1, key, 0.8); setTimeout(() => call('note', 0, key, 0), c.gate()); }
+    lastT = t;
+  };
+
+  function applyFromPlugin(c, m) {
+    const v = { ...c.state.v }, amp = { ...c.state.amp }, filt = { ...c.state.filt };
+    for (const k in m) {
+      const r = +m[k]; sent[k] = r;
+      if (D[k]) v[k] = norm(k, r);
+      else switch (k) {
+        case 'aDelay': amp.dl = eP('dl', r); break; case 'aAttack': amp.at = eP('at', r); break; case 'aHold': amp.ho = eP('ho', r); break;
+        case 'aDecay': amp.de = eP('de', r); break; case 'aSustain': amp.su = r / 100; break; case 'aRelease': amp.re = eP('re', r); break;
+        case 'aAtkCurve': amp.ac = Math.round(r); break; case 'aDecCurve': amp.dc = Math.round(r); break; case 'aRelCurve': amp.rc = Math.round(r); break;
+        case 'velSens': amp.vel = r / 100; break; case 'retrig': amp.retrig = r > 0.5; break; case 'legato': amp.legato = r > 0.5; break;
+        case 'fAttack': filt.at = eP('at', r); break; case 'fDecay': filt.de = eP('de', r); break; case 'fSustain': filt.su = r / 100; break;
+        case 'fRelease': filt.re = eP('re', r); break; case 'fLoop': filt.loop = r > 0.5; break;
+      }
+    }
+    c.noHist = true; c.setState({ v, amp, filt }); c.noHist = false;
+    // values the design keeps finer than the plugin (e.g. 15 waves vs 6) are re-read, not echoed back
+    queueMicrotask(() => { const cur = current(c); for (const k in m) sent[k] = cur[k] !== undefined && !near(cur[k], +m[k]) ? cur[k] : +m[k]; });
+  }
+
+  const c = window.dcMount(Component, {});
+  c.noHist = true; c.setState({ uiSize: 0.5 }); c.noHist = false;
+  if (J) {
+    J.backend.addEventListener('params', (m) => applyFromPlugin(c, m));
+    J.backend.addEventListener('hostSize', ({ w }) => { const z = Math.max(0.3, Math.min(1.5, w / BW)); fromHost = true; lastZoom = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
+    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; });
+  } else ready = true;
+})();

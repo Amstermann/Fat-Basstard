@@ -28,14 +28,20 @@ juce_add_plugin(Tofalos
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     VST3_CATEGORIES Instrument Synth
+    NEEDS_WEB_BROWSER TRUE
+    NEEDS_WEBVIEW2 TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE)
+
+# The plugin window is the design page (ui/Tofalos.dc.html), built into one file by tools/build_ui.py.
+juce_add_binary_data(TofalosUI HEADER_NAME TofalosUIData.h NAMESPACE TofalosUI SOURCES Resources/ui/index.html)
 
 juce_add_binary_data(TofalosFonts SOURCES
     Resources/Fonts/JetBrainsMono-Regular.ttf Resources/Fonts/JetBrainsMono-Bold.ttf Resources/Fonts/JetBrainsMono-ExtraBold.ttf)
 
-target_sources(Tofalos PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
-target_compile_definitions(Tofalos PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-target_link_libraries(Tofalos PRIVATE TofalosFonts juce::juce_audio_utils juce::juce_audio_processors
+target_sources(Tofalos PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/WebEditor.cpp)
+target_compile_definitions(Tofalos PUBLIC TOFALOS_WEB_UI=1 JUCE_WEB_BROWSER=1 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1 JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(Tofalos PRIVATE TofalosFonts TofalosUI juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_extra
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # Offline tools: engine tests and the layout gallery renderer
@@ -46,5 +52,5 @@ if(TOFALOS_GALLERY)
     target_sources(TofalosGallery PRIVATE tools/Gallery.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
     target_compile_definitions(TofalosGallery PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Tofalos" JucePlugin_IsSynth=1
         JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0 JucePlugin_IsMidiEffect=0 JucePlugin_PreferredChannelConfigurations=)
-    target_link_libraries(TofalosGallery PRIVATE TofalosFonts juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
+    target_link_libraries(TofalosGallery PRIVATE TofalosFonts juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()

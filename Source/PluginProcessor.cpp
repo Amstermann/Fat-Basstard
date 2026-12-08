@@ -1,5 +1,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#if TOFALOS_WEB_UI
+ #include "WebEditor.h"
+#endif
 
 using namespace tofalos;
 
@@ -40,6 +43,7 @@ void TofalosProcessor::handleMidi(const juce::MidiMessage& m) {
 
 void TofalosProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     juce::ScopedNoDenormals noDenormals;
+    previewMidi.removeNextBlockOfMessages(midi, buffer.getNumSamples());   // notes from the UI's TRIGGER NOTE
     const auto& table = paramTable();
     for (size_t i = 0; i < table.size(); ++i) table[i].apply(engine.p, raw[i]->load());
     if (auto* ph = getPlayHead())
@@ -58,11 +62,18 @@ void TofalosProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     if (pos < buffer.getNumSamples()) engine.process(L + pos, R + pos, buffer.getNumSamples() - pos);
 }
 
-juce::AudioProcessorEditor* TofalosProcessor::createEditor() { return new TofalosEditor(*this); }
+juce::AudioProcessorEditor* TofalosProcessor::createEditor() {
+#if TOFALOS_WEB_UI
+    return new TofalosWebEditor(*this);
+#else
+    return new TofalosEditor(*this);
+#endif
+}
 
 void TofalosProcessor::getStateInformation(juce::MemoryBlock& dest) {
     auto state = apvts.copyState();
     state.setProperty("layout", layoutIndex.load(), nullptr);
+    state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, dest);
 }
 
@@ -71,6 +82,7 @@ void TofalosProcessor::setStateInformation(const void* data, int size) {
         if (xml->hasTagName(apvts.state.getType())) {
             auto state = juce::ValueTree::fromXml(*xml);
             layoutIndex = juce::jlimit(0, 24, (int)state.getProperty("layout", 0));
+            uiScale = juce::jlimit(0.2f, 1.5f, (float)(double)state.getProperty("uiScale", 0.5));
             apvts.replaceState(state);
         }
 }

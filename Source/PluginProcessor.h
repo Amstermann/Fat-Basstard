@@ -1,12 +1,13 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_devices/juce_audio_devices.h>
 #include "ParamTable.h"
 
 class TofalosProcessor : public juce::AudioProcessor {
 public:
     TofalosProcessor();
 
-    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); }
+    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); previewMidi.reset(sampleRate); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
@@ -34,6 +35,9 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     // The editor layout the user picked (0..24); saved with the session, not automatable.
     std::atomic<int> layoutIndex { 0 };
+    // Web UI: window scale (design width 3100 px = 1.0), saved with the session; notes played from the UI.
+    std::atomic<float> uiScale { 0.5f };
+    juce::MidiMessageCollector previewMidi;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
