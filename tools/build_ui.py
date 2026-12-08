@@ -6,7 +6,7 @@ import base64, pathlib, re, sys
 # python tools/build_ui.py         -> Resources/ui/index.html       (Tofalos, the wide VST window)
 # python tools/build_ui.py rack    -> Resources/ui-rack/index.html  (Tofalos Rack: folding rack devices, monitor panel)
 RACK = len(sys.argv) > 1 and sys.argv[1] == 'rack'
-W = 2100 if RACK else 3100
+W = 2600 if RACK else 3100
 
 root = pathlib.Path(__file__).resolve().parent.parent
 ui = root / 'ui'
@@ -27,17 +27,31 @@ if RACK:
     # narrower window: keep the header on one line
     xdc = sub1(xdc, 'letter-spacing: .18em; color: {{th.text}}">BASS SYNTH · HEAVY DUTY', 'letter-spacing: .18em; white-space: nowrap; color: {{th.text}}">RACK · BASS SYNTH')
     xdc = sub1(xdc, 'min-width: 260px; font-size: 13px;', 'min-width: 100px; font-size: 13px;')
+    BAR = ('<div style="display: flex; align-items: center; gap: 10px; padding: 0 20px 10px; flex-wrap: wrap">'
+        '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin-right: 8px">RACK</span>'
+        '<button class="tf-btn" onClick="{{rackSidesFlip}}" aria-pressed="{{rackSidesOn}}" style="{{rackSidesStyle}}">{{rackSidesTxt}}</button>'
+        '<span style="font-size: 13px; font-weight: 800; letter-spacing: .14em; color: #9A937F; margin-left: 14px">ALL DEVICES</span>'
+        '<button class="tf-btn" onClick="{{rackAllFull}}" style="{{rackAllStyle}}">FULL</button>'
+        '<button class="tf-btn" onClick="{{rackAllGraph}}" style="{{rackAllStyle}}">GRAPH</button>'
+        '<button class="tf-btn" onClick="{{rackAllMin}}" style="{{rackAllStyle}}">MIN</button>'
+        '<sc-if value="{{rackIoShow}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; font-weight: 800; letter-spacing: .14em; color: #9A937F; margin-left: auto">OUTPUT MODE</span>'
+        '<sc-for list="{{ioModes}}" as="io"><button class="tf-btn" onClick="{{io.pick}}" aria-pressed="{{io.on}}" style="{{io.style}}">{{io.lbl}}</button></sc-for></sc-if></div>\n')
     xdc = sub1(xdc, '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"',
-        '<div style="display: flex; align-items: center; gap: 10px; padding: 0 20px 10px">'
-        '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin-right: 8px">RACK VIEW</span>'
-        '<button class="tf-btn" onClick="{{rackMonFlip}}" aria-pressed="{{rackMonOn}}" style="{{rackMonStyle}}">{{rackMonTxt}}</button>'
-        '<button class="tf-btn" onClick="{{rackAll}}" style="{{rackAllStyle}}">UNFOLD ALL</button>'
-        '<button class="tf-btn" onClick="{{rackNone}}" style="{{rackNoneStyle}}">FOLD ALL</button></div>\n'
-        '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"')
+        BAR + '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"')
+    RV = ('<sc-if value="{{%s.hasRv}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Rack view" style="{{%s.rvBox}}">'
+        '<button class="tf-btn" onClick="{{%s.rvFull}}" aria-pressed="{{%s.rvFullOn}}" style="{{%s.rvFullStyle}}">FULL</button>'
+        '<button class="tf-btn" onClick="{{%s.rvGraph}}" aria-pressed="{{%s.rvGraphOn}}" style="{{%s.rvGraphStyle}}">GRAPH</button>'
+        '<button class="tf-btn" onClick="{{%s.rvMin}}" aria-pressed="{{%s.rvMinOn}}" style="{{%s.rvMinStyle}}">MIN</button></div></sc-if>')
     for m in ('m', 'm2'):
         xdc = sub1(xdc, '<span style="{{%s.viewLens}}">FULL</span></button>\n</sc-if>' % m,
-            '<span style="{{%s.viewLens}}">FULL</span></button>\n</sc-if>\n<sc-if value="{{%s.hasFold}}" hint-placeholder-val="{{ false }}">'
-            '<button class="tf-btn" onClick="{{%s.foldFlip}}" aria-pressed="{{%s.foldOpen}}" aria-label="{{%s.foldName}}" title="{{%s.foldName}}" style="{{%s.foldStyle}}">{{%s.foldTxt}}</button>\n</sc-if>' % ((m,) * 8))
+            '<span style="{{%s.viewLens}}">DETAIL</span></button>\n</sc-if>\n' % m + RV % ((m,) * 11))
+    # right panel: I/O rows (jacks) are drawn inside the stacked-window copy
+    xdc = sub1(xdc, '<div style="{{m2.style}}">', '<div data-rk="{{m2.rk}}" style="{{m2.style}}">')
+    xdc = sub1(xdc, '<div style="{{m2.body}}">',
+        '<sc-if value="{{m2.isIO}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 4px 4px">'
+        '<sc-for list="{{m2.jacks}}" as="j"><div style="{{j.plate}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">'
+        '<circle cx="12" cy="12" r="10" fill="#3A3833" stroke="{{j.ring}}" stroke-width="2.5"></circle><circle cx="12" cy="12" r="4.5" fill="#000"></circle></svg>'
+        '<span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #C9C2AE">{{j.lbl}}</span></div></sc-for></div></sc-if>\n<div style="{{m2.body}}">')
     xdc = sub1(xdc, 'flex-direction: column; gap: 14px; flex: 0 0 auto">\n<sc-for list="{{m.mods}}"', 'flex-direction: column; gap: 14px; flex: {{m.sf}}">\n<sc-for list="{{m.mods}}"')
 script = re.search(r'<script type="text/x-dc" data-dc-script[^>]*>(.*?)</script>', src, re.S).group(1)
 # windows share each row's spare width, so every row reaches the right edge (no dark gap at the end of a row)
