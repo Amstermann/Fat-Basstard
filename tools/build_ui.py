@@ -128,6 +128,9 @@ RACK_CSS = '''
 [data-rk="GRAPHIC EQ"]:not([data-rv="graph"]) > div:nth-child(2) > div:has(svg){zoom:1.3}
 [data-rk="FX X/Y PADS"]:not([data-rv="graph"]) > div:nth-child(2) > div:first-child{max-width:none !important;flex-wrap:nowrap !important}
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) svg[aria-label="Envelope curve"]{width:480px;height:144px;align-self:center}
+/* ENVELOPES header: AMP ENV / FILTER ENV in the middle, FULL · COMPACT · GRAPH on the right like every device */
+[data-rk="ENVELOPES"]:not([data-rv="graph"]) > div:first-child{position:relative;min-height:38px}
+[data-rk="ENVELOPES"]:not([data-rv="graph"]) > div:first-child > div:last-child:not([style*="height: 22px"]){position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% - 2px))}
 /* the 6 faders centred under the envelope display, VELOCITY on the right */
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"]{display:grid !important;grid-template-columns:92px repeat(6, minmax(0, 1fr)) 92px;justify-items:center;align-items:end}
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"] > div:first-child{grid-column:2}
