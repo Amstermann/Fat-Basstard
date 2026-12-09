@@ -374,6 +374,8 @@
 
   // ---- camera input (WebView permission prompt on first use)
   const cam = { video: null, stream: null, err: '', devs: [] };
+  const camHint = (e) => /NotAllowed|Permission|Security/i.test(e) ? 'blocked: Windows Settings > Privacy > Camera must allow desktop apps, or the camera permission was set to Block'
+    : /NotReadable|TrackStart|in use/i.test(e) ? 'the camera is in use by another app' : /NotFound|Overconstrained|DevicesNotFound/i.test(e) ? 'no camera found' : 'press CAMERA ON to try again';
   function camStop() { if (cam.stream) cam.stream.getTracks().forEach((k) => k.stop()); cam.stream = null; cam.video = null; }
   async function camStart() {
     cam.err = '';
@@ -423,6 +425,7 @@
   *{box-sizing:border-box}.row{display:flex;gap:10px;align-items:stretch}.col{display:flex;flex-direction:column;gap:6px}
   .scrw{position:relative;background:#000;border:2px solid #000;border-radius:6px;overflow:hidden}.scrw canvas{display:block;width:100%;height:100%}
   .hud{position:absolute;left:8px;top:5px;color:#7CFF6B;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 3px #000}
+  .camerr{position:absolute;left:8px;right:8px;bottom:6px;display:none;color:#fff;background:rgba(216,38,28,.9);font-size:13px;font-weight:800;letter-spacing:.04em;padding:4px 8px;border-radius:3px;pointer-events:none}
   .hudr{position:absolute;right:8px;top:5px;color:#FFB43A;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 3px #000}
   button{font-family:inherit;cursor:pointer;background:#1C1B19;border:2px solid #000;border-radius:3px;padding:2px}
   button>span{display:flex;align-items:center;justify-content:center;min-height:22px;padding:0 7px;border-radius:2px;font-weight:800;font-size:12.5px;letter-spacing:.05em;background:#2E2A20;color:#9A937F;box-shadow:inset 0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
@@ -489,7 +492,7 @@
     const scrH = mode === 'compact' ? 300 : 310;
     if (mode === 'compact') {
       const r = el('<div class="row" style="align-items:center"></div>'); box.appendChild(r);
-      r.appendChild(el('<div class="scrw" style="flex:1;height:' + scrH + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span></div>'));
+      r.appendChild(el('<div class="scrw" style="flex:1;height:' + scrH + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span><span class="camerr"></span></div>'));
       const pc = el('<div class="col" style="gap:4px"></div>'); r.appendChild(pc); pads(pc, 128);
       const side = el('<div class="col" style="width:236px"></div>'); r.appendChild(side);
       const d1 = el('<div style="display:flex;gap:4px"></div>'); side.appendChild(el('<span class="lbl">DISPLAY</span>')); side.appendChild(d1);
@@ -511,7 +514,7 @@
     top.appendChild(el('<span class="stat" style="color:#7CFF6B;font-weight:800;font-size:12px;letter-spacing:.08em;margin-left:6px;min-width:190px"></span>'));
     const r1 = el('<div class="row"></div>'); box.appendChild(r1);
     const left = el('<div class="col" style="width:520px;flex:none"></div>'); r1.appendChild(left);
-    left.appendChild(el('<div class="scrw" style="height:' + Math.round(516 / (ASP[S.out.aspect] || 16 / 9)) + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span></div>'));
+    left.appendChild(el('<div class="scrw" style="height:' + Math.round(516 / (ASP[S.out.aspect] || 16 / 9)) + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span><span class="camerr"></span></div>'));
     const ob = el('<div style="display:flex;gap:4px;flex-wrap:wrap"></div>'); left.appendChild(ob);
     ob.appendChild(B('▣ WINDOW', !fsEl, () => ui.fs(false))); ob.appendChild(B('⛶ FULL SCREEN', !!fsEl, () => ui.fs(true)));
     for (const a of Object.keys(ASP)) ob.appendChild(B(a, S.out.aspect === a, () => { S.out.aspect = a; save(); ui.build(host, mode); }));
@@ -568,7 +571,7 @@
       const cc = el('<div class="col"><span class="lbl">CAMERA</span><div style="display:flex;gap:4px;align-items:center"></div></div>'); cr.appendChild(cc);
       cc.lastChild.appendChild(B(cam.video ? 'CAMERA ON' : 'CAMERA OFF', !!cam.video, () => { if (cam.video) { camStop(); ui.build(host, mode); } else camStart(); }));
       if (cam.devs.length > 1) cc.lastChild.appendChild(sel(cam.devs.map((x, i) => x.label || 'CAMERA ' + (i + 1)), (cam.devs.find((x) => x.deviceId === S.cam.dev) || {}).label || '', (lab) => { const dv = cam.devs.find((x, i) => (x.label || 'CAMERA ' + (i + 1)) === lab); S.cam.dev = dv ? dv.deviceId : ''; camStart(); }));
-      cc.appendChild(el('<span class="note">' + (cam.err ? '✕ ' + cam.err : cam.video ? 'live ' + cam.video.videoWidth + '×' + cam.video.videoHeight : 'off') + '</span>'));
+      cc.appendChild(el('<span class="note"' + (cam.err ? ' style="color:#B00000;font-weight:800;max-width:260px"' : '') + '>' + (cam.err ? '✕ ' + cam.err + ' · ' + camHint(cam.err) : cam.video ? 'live ' + cam.video.videoWidth + '×' + cam.video.videoHeight : 'off') + '</span>'));
       const ck = el('<div style="display:flex"></div>'); cr.appendChild(ck); knob(ck, 'CAMERA MIX', () => S.cam.mix, (x) => (S.cam.mix = x), 0, 1, (x) => Math.round(x * 100) + ' %', 1);
       const ce = el('<div class="col"><span class="lbl">EFFECT</span><div style="display:flex;flex-wrap:wrap;gap:3px"></div></div>'); cr.appendChild(ce);
       for (const o of ENG.CAMERA) ce.lastChild.appendChild(B(o, S.cam.fx === o, () => { S.cam.fx = o; save(); ui.build(host, mode); }));
@@ -643,6 +646,7 @@
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fsEl) ui.fs(false); });
   // live parts: meters, readouts, HUD, routing activity
   ui.live = function (root, off) {
+    const ce = root.querySelector('.camerr'); if (ce) { const on = !!cam.err; ce.style.display = on ? 'block' : 'none'; if (on) ce.textContent = '✕ CAMERA: ' + cam.err + ' · ' + camHint(cam.err); }
     const hud = root.querySelector('.hud'), hr = root.querySelector('.hudr');
     if (hud) hud.textContent = off ? 'VISUAL · OFF' : S.cur.name + (tr ? ' ▸ ' + tr.mode : '') + (AB.a && AB.b && AB.k > 0 ? ' · A↔B ' + Math.round(AB.k * 100) + ' %' : '') + (playing ? '' : ' · STOPPED');
     if (hr) hr.textContent = (A.host && A.host.bpm > 0 ? 'DAW ' + Math.round(A.host.bpm * 10) / 10 + (A.host.playing ? ' ▶' : '') : A.bpm ? 'BPM ' + A.bpm : 'BPM —') + ' · ' + (A.beat > 0.5 ? 'BEAT ●' : 'BEAT ○') + ' · ' + fps + ' FPS';
