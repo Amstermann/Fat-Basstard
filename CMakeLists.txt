@@ -62,7 +62,7 @@ juce_add_plugin(TofalosRack
     COPY_PLUGIN_AFTER_BUILD FALSE)
 juce_add_binary_data(TofalosRackUI HEADER_NAME TofalosUIData.h NAMESPACE TofalosUI SOURCES Resources/ui-rack/index.html)
 target_sources(TofalosRack PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/WebEditor.cpp)
-target_compile_definitions(TofalosRack PUBLIC TOFALOS_WEB_UI=1 TOFALOS_DESIGN_W=2600 TOFALOS_MAX_H=6000 JUCE_WEB_BROWSER=1 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1 JUCE_USE_CURL=0
+target_compile_definitions(TofalosRack PUBLIC TOFALOS_WEB_UI=1 TOFALOS_DESIGN_W=1920 TOFALOS_MAX_H=6000 JUCE_WEB_BROWSER=1 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1 JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries(TofalosRack PRIVATE TofalosFonts TofalosRackUI juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_extra
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)

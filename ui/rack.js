@@ -7,7 +7,7 @@
   //    KEY · SCALE, sequencer on ARPEGGIATOR.
   //  * right: I/O panel, one row per device at the device's height (rackAlign), BASIC / FULL jacks (visual only).
   rackUnits(units, X) {
-    const st = this.state, monOpen = st.rackMon !== false, DW = 360, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
+    const st = this.state, monOpen = st.rackMon !== false, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
     const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
     const byT = Object.fromEntries(all.map((m) => [m.title, m]));
@@ -68,7 +68,7 @@
       const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || (moved ? 'compact' : 'graph'), sw = viewSw(m, v);
       // keep the window's own BASIC / FULL view in step with the rack view (one flip, after this render)
       if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) queueMicrotask(() => m.viewFlip());
-      if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, rk: t, sub: moved ? FROM[t] : '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
+      if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, hasLock: false, rk: t, sub: moved ? FROM[t] : '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
         style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
       // COMPACT / FULL: the window exactly as designed (its BASIC or FULL view), centred on the faceplate
       return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, body: (m.body || '') + '; justify-content: center; align-self: center',
@@ -83,7 +83,7 @@
     else mods.push({ isStack: true, sf: '0 0 46px; ' + dark + 'padding: 4px', mods: [{ isMod: true, rk: 'MONCLOSED', num: '▸', title: 'MONITOR · CLOSED', sub: '', blocks: [], body: 'display: none', hasLock: false, hasG: false, hasView: false, hasExp: false, hasFold: false,
       powFlip: () => this.setState({ rackMon: true }), powOn: false, powName: 'Open the monitor panel', numStyle: 'font-size: 14px; font-weight: 800; color: #1C1B19; background: #F2B200; border: 2px solid #000; border-radius: 3px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit',
       style: 'display: flex; flex-direction: column; color: #F2B200' }] }, { isGap: true });
-    mods.push({ isStack: true, mods: devList, sf: '1 1 auto; ' + rail });
+    mods.push({ isStack: true, mods: devList, sf: '1 1 auto; max-width: 1040px; ' + rail });
     mods.push({ isGap: true }, { isStack: true, mods: devList.map((d) => this.ioRow(d)), sf: '0 0 340px; ' + dark + 'padding: 6px 4px; gap: 4px; ' });
     if (!this.rackAlignTimer) this.rackAlignTimer = setInterval(() => this.rackAlign(), 150);
     return [{ mods }];

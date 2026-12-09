@@ -6,7 +6,7 @@ import base64, pathlib, re, sys
 # python tools/build_ui.py         -> Resources/ui/index.html       (Tofalos, the wide VST window)
 # python tools/build_ui.py rack    -> Resources/ui-rack/index.html  (Tofalos Rack: folding rack devices, monitor panel)
 RACK = len(sys.argv) > 1 and sys.argv[1] == 'rack'
-W = 2600 if RACK else 3100
+W = 1920 if RACK else 3100
 
 root = pathlib.Path(__file__).resolve().parent.parent
 ui = root / 'ui'
@@ -27,6 +27,8 @@ if RACK:
     # narrower window: keep the header on one line
     xdc = sub1(xdc, 'letter-spacing: .18em; color: {{th.text}}">BASS SYNTH · HEAVY DUTY', 'letter-spacing: .18em; white-space: nowrap; color: {{th.text}}">RACK · BASS SYNTH')
     xdc = sub1(xdc, 'min-width: 260px; font-size: 13px;', 'min-width: 100px; font-size: 13px;')
+    xdc = sub1(xdc, '<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; gap: 24px">',
+        '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 12px 24px; gap: 10px 24px">')
     BAR = ('<div style="display: flex; align-items: center; gap: 8px; padding: 0 20px 10px; flex-wrap: wrap">'
         '<button class="tf-btn" onClick="{{rackMonFlip}}" aria-pressed="{{rackMonOn}}" style="{{rackMonStyle}}">{{rackMonTxt}}</button>'
         '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin: 0 8px 0 18px">RACK VIEW</span>'
