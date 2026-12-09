@@ -18,7 +18,7 @@ constexpr float kTwoPi = 6.28318530717959f;
 
 enum class Wave { Sine, Triangle, Saw, Square, Pulse, HardSync };
 enum class FilterMode { LP24, LP12, BP, HP };
-enum class DriveType { Soft, Hard, Tube, Fold, Rect };
+enum class DriveType { Soft, Hard, Tube, Fold, Rect, Fuzz };
 enum class Curve { Lin, Exp, Log };
 enum class LfoShape { Sine, Triangle, Square, SawDown, SawUp, SampleHold, SmoothRandom };
 enum class GlideCurve { Exp, Lin };
@@ -231,6 +231,8 @@ inline float driveShape(DriveType t, float x, float amt) {
     case DriveType::Tube: return x >= 0 ? std::tanh(k * x) / std::tanh(k) : 0.9f * std::tanh(0.6f * k * x) / std::tanh(0.6f * k);
     case DriveType::Fold: return std::sin(x * (1.f + amt * 4.f) * kPi * 0.5f);
     case DriveType::Rect: { float u = std::tanh(k * x) / std::tanh(k); return 0.55f * u + 0.45f * std::fabs(u); }
+    // fuzz: very high gain into an exponential knee, close to a square wave as the drive goes up
+    case DriveType::Fuzz: { const float g = 4.f * k; return (x >= 0.f ? 1.f : -1.f) * (1.f - std::exp(-std::fabs(g * x))) / (1.f - std::exp(-g)); }
     }
     return x;
 }

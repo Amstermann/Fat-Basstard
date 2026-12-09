@@ -65,7 +65,7 @@ inline const std::vector<ParamDef>& paramTable() {
         { "obCut", "B > cut", S::Filter, K::Float, 0, 2, 0, 0.01f, -1, {}, " oct", [](Params& p, float v) { p.oscBtoCutoff = v; } },
         { "preDrive", "Pre drive", S::Filter, K::Float, 0, 100, 0, 1, -1, {}, " %", [](Params& p, float v) { p.preDrive = v / 100.f; } },
         // drive
-        { "dtype", "Drive type", S::Drive, K::Choice, 0, 4, 0, 1, -1, { "Soft", "Hard", "Tube", "Fold", "Rectify" }, "", [](Params& p, float v) { p.driveType = (DriveType)(int)v; } },
+        { "dtype", "Drive type", S::Drive, K::Choice, 0, 5, 0, 1, -1, { "Soft", "Hard", "Tube", "Fold", "Rectify", "Fuzz" }, "", [](Params& p, float v) { p.driveType = (DriveType)(int)v; } },
         { "drive", "Drive", S::Drive, K::Float, 0, 100, 8, 1, -1, {}, " %", [](Params& p, float v) { p.drive = v / 100.f; } },
         // amp envelope
         { "aDelay", "Delay", S::AmpEnv, K::Float, 0, 1000, 0, 1, 150, {}, " ms", [](Params& p, float v) { p.aDelay = v; } },

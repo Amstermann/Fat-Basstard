@@ -132,7 +132,7 @@
     [/reese|detuned|unison|supersaw|fat/i, (P) => { P.wave = WI(chance(0.5) ? 'SUPER' : 'SAW'); P.unison = 7; P.detune = rr(20, 45); }],
     [/wobble|moving|pulsating|rhythmic|gated/i, (P) => { P.lfoSync = 1; P.lfoDiv = pick([2, 3, 4, 5]); P.lfoShape = pick([0, 1, 3]); P.lfoDepth = rr(1, 3); }],
     [/acid|303|resonant/i, (P) => { P.wave = WI(pick(['SAW', 'SQR'])); P.res = rr(60, 95); P.fenvAmt = rr(2.5, 4); fenv(P, 0, rr(100, 300), 0); P.porta = 1; P.glide = rr(50, 120); P.cutoff = rr(250, 800); }],
-    [/growl|neuro|distorted|fuzz|industrial|dubstep|screaming|hardstyle|overdriven|crunch|power chords|aggress/i, (P) => { P.drive = rr(50, 90); P.dtype = pick([1, 2, 3]); fx(P, 'dc', { dcDrive: rr(40, 80), dcMix: rr(40, 80) }); }],
+    [/growl|neuro|distorted|fuzz|industrial|dubstep|screaming|hardstyle|overdriven|crunch|power chords|aggress/i, (P) => { P.drive = rr(50, 90); P.dtype = pick([1, 2, 3, 5]); fx(P, 'dc', { dcDrive: rr(40, 80), dcMix: rr(40, 80) }); }],
     [/fm|metallic|bell|gong|glass|crotales|chimes/i, (P) => { P.obFm = rr(1, 3); P.obOct = ri(1, 2); P.ring = rr(10, 50); }],
     [/talk|formant|vocal|choir|voice|vowel|vocoder|chant/i, (P) => { P.fmode = FI('VOWEL'); fx(P, 'tb', { tbVowel: R(), tbMix: rr(40, 80) }); }],
     [/pluck|plucked|percussive|muted|staccato|pizzicato|spiccato|stab|hit|short|picked|slap|marimba|xylophone|kalimba/i, (P) => { env(P, 0, rr(120, 400), rr(0, 0.15), rr(60, 250)); fenv(P, 0, rr(60, 250), 0); P.fenvAmt = Math.max(P.fenvAmt, rr(2, 3.5)); }],
