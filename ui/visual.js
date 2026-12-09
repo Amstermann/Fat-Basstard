@@ -48,10 +48,100 @@
       [M('ONSET', 'contrast', 0.5), M('ZCR', 'turb', 0.5), M('BASS', 'warp', 0.4), M('BEAT', 'hue', 0.2, { rate: '1/4' })]),
   ];
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  // ---- preset library: banks of original looks, each with 5 variations (ALT, INVERSE, FAST, DREAM, MIRROR)
+  // a mood sets the base values + audio modulation; a look = name, mood, hue, layers [engine, object, opacity, blend, hue], extra base
+  const MOOD = {
+    PULSE: [{ echo: 0.85, fzoom: 1.03, glow: 0.45 }, () => [M('BASS', 'zoom', 0.35, { curve: 'EXP', rel: 180 }), M('BEAT', 'flash', 0.5, { rel: 90 }), M('ONSET', 'burst', 0.7), M('MID', 'spin', 0.3, { rel: 400 })]],
+    DRIFT: [{ echo: 0.92, speed: 0.6, spin: 0.05, glow: 0.35, blur: 1 }, () => [M('LOUD', 'speed', 0.3, { rel: 800 }), M('CENTROID', 'hue', 0.3, { rel: 1200 }), M('BASS', 'size', 0.15)]],
+    STORM: [{ echo: 0.55, turb: 0.8, contrast: 1.4, speed: 1.6 }, () => [M('ONSET', 'contrast', 0.5), M('ZCR', 'turb', 0.5), M('BASS', 'warp', 0.5), M('BEAT', 'flash', 0.4, { rel: 100 })]],
+    HYPNO: [{ echo: 0.8, spin: 0.6, symm: 8, glow: 0.4 }, () => [M('BASS', 'fzoom', 0.3, { rel: 200 }), M('MID', 'spin', 0.4, { rel: 500 }), M('BEAT', 'symm', 0.3, { rate: '1/2' })]],
+    NEON: [{ echo: 0.7, sat: 1.6, glow: 0.7, contrast: 1.2 }, () => [M('BEAT', 'flash', 0.6, { rel: 80 }), M('BRILL', 'glow', 0.5), M('BASS', 'size', 0.3, { curve: 'EXP' }), M('PRES', 'hue', 0.2, { rel: 600 })]],
+    DARK: [{ echo: 0.9, bright: 0.7, contrast: 1.3, blur: 2, glow: 0.2 }, () => [M('SUB', 'warp', 0.4, { rel: 400 }), M('BASS', 'bright', 0.4, { curve: 'EXP' }), M('ONSET', 'burst', 0.5)]],
+    GLITCH: [{ echo: 0.4, contrast: 1.6, speed: 2 }, () => [M('ONSET', 'rot', 0.3, { rel: 60 }), M('RANDOM', 'hue', 0.3, { rate: '1/4' }), M('BEAT', 'x', 0.3, { rate: '1/8' }), M('ZCR', 'detail', 0.6)]],
+    CALM: [{ echo: 0.94, speed: 0.4, spin: 0.02, glow: 0.3, sat: 0.8 }, () => [M('LOUD', 'glow', 0.2, { rel: 1500 }), M('BASS', 'zoom', 0.1, { rel: 600 })]],
+    BOUNCE: [{ echo: 0.75, size: 1.2 }, () => [M('BASS', 'size', 0.5, { curve: 'EXP', rel: 150 }), M('BEAT', 'zoom', 0.3, { rel: 100 }), M('HI MID', 'spread', 0.4)]],
+    COSMIC: [{ echo: 0.93, fzoom: 1.05, glow: 0.6, depth: 0.8 }, () => [M('BASS', 'zoom', 0.25, { rel: 300 }), M('BRILL', 'glow', 0.5), M('MID', 'rot', 0.2, { rel: 900 }), M('ONSET', 'burst', 0.6)]],
+  };
+  const BANK_SPEC = {
+    TUNNELS: [['WORMHOLE', 'PULSE', 200, [['GEOMETRIC', 'TUNNEL'], ['PARTICLE', 'STARFIELD', 0.7, 'ADD', 40]]], ['HEX CORRIDOR', 'HYPNO', 280, [['SHAPES', 'POLY TUNNEL 6'], ['WAVEFORM', 'RING', 0.6, 'ADD', 120]]],
+      ['TRIANGLE DIVE', 'NEON', 330, [['SHAPES', 'POLY TUNNEL 3'], ['SHAPES', 'LASER FAN', 0.5, 'ADD', 60]]], ['SQUARE DESCENT', 'PULSE', 40, [['SHAPES', 'POLY TUNNEL 4'], ['TILES', 'DOT GRID', 0.4, 'SCREEN', 180]]],
+      ['PENTA PORTAL', 'COSMIC', 260, [['SHAPES', 'POLY TUNNEL 5'], ['FIELD', 'NEBULA', 0.6, 'SCREEN', 300]]], ['FRACTAL BORE', 'DRIFT', 120, [['FRACTAL', 'TUNNEL'], ['FLUID', 'VORTEX', 0.5, 'ADD', 200]]],
+      ['LOG SPIRAL', 'HYPNO', 0, [['FIELD', 'LOG CHECKER'], ['FIELD', 'SPIRAL ARMS', 0.5, 'DIFF', 90]]], ['LIGHT SPEED', 'STORM', 210, [['PARTICLE', 'STARFIELD'], ['GEOMETRIC', 'TUNNEL', 0.6, 'ADD', 300]]],
+      ['NEON SUBWAY', 'NEON', 300, [['GEOMETRIC', 'TUNNEL'], ['SHAPES', 'NEON LINES', 0.7, 'ADD', 180]]], ['ENDLESS RINGS', 'BOUNCE', 160, [['SHAPES', 'CIRCLE WAVES'], ['WAVEFORM', 'RING', 0.7, 'ADD', 60]]]],
+    KALEIDOSCOPE: [['GLASS MANDALA', 'HYPNO', 280, [['FRACTAL', 'JULIA'], ['KALEIDO', 'FOLD']]], ['PETAL WHEEL', 'CALM', 330, [['SHAPES', 'PETALS'], ['KALEIDO', 'FOLD', 0.9]]],
+      ['MIRROR SEA', 'DRIFT', 190, [['FLUID', 'FLOW'], ['KALEIDO', 'MIRROR H']]], ['TWIN FLAME', 'PULSE', 20, [['PARTICLE', 'SWARM'], ['FLUID', 'SMOKE', 0.5, 'SCREEN', 340], ['KALEIDO', 'MIRROR V']]],
+      ['STAR WINDOW', 'NEON', 60, [['SHAPES', 'STAR BURST'], ['KALEIDO', 'FOLD']]], ['LACE', 'CALM', 0, [['SPIRO', 'ROSE 7/4'], ['KALEIDO', 'FOLD', 0.8]]],
+      ['PRISM', 'NEON', 180, [['WAVEFORM', 'SPECTRUM'], ['SHAPES', 'LASER FAN', 0.4, 'ADD', 90], ['KALEIDO', 'FOLD']]], ['SNOWFLAKE', 'CALM', 200, [['SPIRO', 'HYPO 9'], ['KALEIDO', 'FOLD']]],
+      ['JEWEL BOX', 'COSMIC', 300, [['TILES', 'DIAMONDS'], ['KALEIDO', 'FOLD', 0.9]]], ['ROSE WINDOW', 'HYPNO', 350, [['FIELD', 'FLOWER'], ['KALEIDO', 'FOLD']]]],
+    'SPIRO + SHAPES': [['ROSE GARDEN', 'CALM', 330, [['SPIRO', 'ROSE 5'], ['SPIRO', 'ROSE 3', 0.6, 'ADD', 60]]], ['HYPNO STAR', 'HYPNO', 50, [['SPIRO', 'HYPO 5'], ['SHAPES', 'SPIKES', 0.4, 'ADD', 200]]],
+      ['EPICYCLE', 'PULSE', 180, [['SPIRO', 'EPI 8'], ['WAVEFORM', 'LISSAJOUS', 0.6, 'ADD', 300]]], ['BUTTERFLY DREAM', 'DRIFT', 300, [['SPIRO', 'BUTTERFLY'], ['PARTICLE', 'SWARM', 0.4, 'ADD', 60]]],
+      ['HEART LINE', 'PULSE', 350, [['SPIRO', 'CARDIOID'], ['SHAPES', 'HEARTBEAT', 0.7, 'ADD', 0]]], ['CUBE DANCE', 'BOUNCE', 200, [['GEOMETRIC', 'CUBE'], ['SHAPES', 'ROTATING GRID', 0.5, 'ADD', 120]]],
+      ['SPHERE MIND', 'COSMIC', 250, [['GEOMETRIC', 'SPHERE'], ['PARTICLE', 'STARFIELD', 0.5, 'ADD', 0]]], ['LISSAJOUS KNOT', 'NEON', 140, [['WAVEFORM', 'LISSAJOUS'], ['SPIRO', 'ROSE 5/3', 0.6, 'ADD', 260]]],
+      ['ORBIT CLOCK', 'CALM', 40, [['SHAPES', 'ORBITS'], ['SPIRO', 'EPI 3', 0.5, 'ADD', 200]]], ['HELIX', 'PULSE', 160, [['SHAPES', 'DNA HELIX'], ['SHAPES', 'SINE STACK', 0.5, 'ADD', 280]]]],
+    'FLUID + SMOKE': [['INK DROP', 'DARK', 220, [['FLUID', 'SMOKE'], ['FIELD', 'DOMAIN WARP', 0.5, 'SCREEN', 280]]], ['LAVA FLOW', 'DRIFT', 15, [['FLUID', 'FLOW'], ['FIELD', 'METABALLS', 0.6, 'ADD', 30]]],
+      ['WHIRLPOOL', 'HYPNO', 190, [['FLUID', 'VORTEX'], ['FIELD', 'RIPPLES', 0.5, 'SCREEN', 220]]], ['AURORA', 'CALM', 130, [['FIELD', 'NEBULA'], ['FLUID', 'SMOKE', 0.6, 'SCREEN', 200]]],
+      ['DEEP CURRENT', 'DARK', 200, [['FLUID', 'FLOW'], ['PARTICLE', 'SWARM', 0.5, 'ADD', 170]]], ['MERCURY', 'BOUNCE', 0, [['FIELD', 'METABALLS'], ['FLUID', 'VORTEX', 0.4, 'SCREEN', 0]], { sat: 0.2 }],
+      ['POISON MIST', 'DARK', 100, [['FLUID', 'SMOKE'], ['FRACTAL', 'PLASMA', 0.4, 'SCREEN', 120]]], ['OIL SLICK', 'DRIFT', 270, [['FIELD', 'DOMAIN WARP'], ['FIELD', 'INTERFERENCE 3', 0.4, 'DIFF', 60]]],
+      ['TIDE POOL', 'CALM', 175, [['FIELD', 'CAUSTICS'], ['FLUID', 'FLOW', 0.5, 'ADD', 210]]], ['SOLAR WIND', 'STORM', 35, [['FLUID', 'VORTEX'], ['PARTICLE', 'EMITTER', 0.7, 'ADD', 50]]]],
+    PARTICLES: [['FIREFLIES', 'CALM', 60, [['PARTICLE', 'SWARM'], ['FIELD', 'NEBULA', 0.3, 'SCREEN', 120]]], ['SUPERNOVA', 'PULSE', 30, [['PARTICLE', 'EMITTER'], ['SHAPES', 'FIREWORK RINGS', 0.7, 'ADD', 300]]],
+      ['STARDUST', 'COSMIC', 230, [['PARTICLE', 'STARFIELD'], ['PARTICLE', 'SWARM', 0.5, 'ADD', 300]]], ['SPARK RAIN', 'STORM', 45, [['SHAPES', 'RAIN'], ['PARTICLE', 'EMITTER', 0.6, 'ADD', 20]]],
+      ['CONSTELLATIONS', 'CALM', 210, [['SHAPES', 'CONSTELLATION'], ['PARTICLE', 'STARFIELD', 0.5, 'ADD', 0]]], ['BOUNCE HOUSE', 'BOUNCE', 100, [['SHAPES', 'BOUNCE BALLS'], ['TILES', 'DOT GRID', 0.3, 'SCREEN', 200]]],
+      ['FIREWORKS', 'PULSE', 0, [['SHAPES', 'FIREWORK RINGS'], ['PARTICLE', 'EMITTER', 0.7, 'ADD', 60]]], ['BEE SWARM', 'STORM', 50, [['PARTICLE', 'SWARM'], ['FIELD', 'CELLS', 0.4, 'SCREEN', 40]]],
+      ['GALAXY ARM', 'COSMIC', 280, [['SHAPES', 'SPIRAL GALAXY'], ['PARTICLE', 'STARFIELD', 0.6, 'ADD', 200]]], ['PLANKTON', 'DRIFT', 160, [['PARTICLE', 'SWARM'], ['FIELD', 'CAUSTICS', 0.5, 'SCREEN', 190]]]],
+    ATTRACTORS: [['STRANGE BLOOM', 'CALM', 300, [['ATTRACTOR', 'DE JONG 1'], ['FIELD', 'NEBULA', 0.3, 'SCREEN', 60]]], ['CHAOS SILK', 'DRIFT', 200, [['ATTRACTOR', 'DE JONG 3'], ['PARTICLE', 'STARFIELD', 0.4, 'ADD', 0]]],
+      ['DUST CLOUD', 'COSMIC', 30, [['ATTRACTOR', 'CLIFFORD 1'], ['FIELD', 'NEBULA', 0.3, 'SCREEN', 200]]], ['PHANTOM WING', 'DARK', 260, [['ATTRACTOR', 'CLIFFORD 2']]],
+      ['FEATHER', 'CALM', 50, [['ATTRACTOR', 'CLIFFORD 4'], ['PARTICLE', 'SWARM', 0.3, 'ADD', 180]]], ['MAP OF NOWHERE', 'HYPNO', 160, [['ATTRACTOR', 'SVENSSON 1'], ['KALEIDO', 'FOLD', 0.7]]],
+      ['HOP FIELD', 'PULSE', 120, [['ATTRACTOR', 'HOPALONG 1'], ['WAVEFORM', 'RING', 0.5, 'ADD', 240]]], ['HOP STORM', 'STORM', 0, [['ATTRACTOR', 'HOPALONG 3'], ['SHAPES', 'LIGHTNING', 0.4, 'ADD', 200]]],
+      ['BED OF CHAOS', 'NEON', 320, [['ATTRACTOR', 'BEDHEAD'], ['FIELD', 'NEBULA', 0.3, 'SCREEN', 260]]], ['TINKER DUST', 'COSMIC', 190, [['ATTRACTOR', 'TINKERBELL'], ['PARTICLE', 'STARFIELD', 0.5, 'ADD', 60]]]],
+    PATTERNS: [['HEX HIVE', 'PULSE', 45, [['TILES', 'HEX PULSE']]], ['TRUCHET MAZE', 'HYPNO', 190, [['TILES', 'TRUCHET ARCS'], ['FIELD', 'PLASMA SINE', 0.4, 'DIFF', 90]]],
+      ['CHECKMATE', 'GLITCH', 0, [['TILES', 'CHECKER WARP']]], ['WEAVER', 'CALM', 30, [['TILES', 'WEAVE']]], ['OP SPIN', 'HYPNO', 0, [['TILES', 'OP ART']], { sat: 0 }],
+      ['BRICK RIVER', 'DRIFT', 15, [['TILES', 'BRICK FLOW']]], ['DRAGON SCALES', 'NEON', 140, [['TILES', 'SCALES']]], ['STAR QUILT', 'PULSE', 300, [['TILES', 'STAR TILE']]],
+      ['LABYRINTH', 'DARK', 120, [['TILES', 'MAZE'], ['SHAPES', 'RADAR', 0.5, 'ADD', 120]]], ['ZIGZAG ZONE', 'GLITCH', 60, [['TILES', 'ZIGZAG'], ['TILES', 'PLUS GRID', 0.4, 'DIFF', 200]]]],
+    'FIELDS + WAVES': [['INTERFERENCE', 'HYPNO', 200, [['FIELD', 'INTERFERENCE 5']]], ['MOIRE', 'GLITCH', 0, [['FIELD', 'MOIRE']], { sat: 0.3 }], ['ZEBRA DREAM', 'DRIFT', 0, [['FIELD', 'ZEBRA']]],
+      ['HALFTONE POP', 'NEON', 330, [['FIELD', 'HALFTONE']]], ['POLAR STRIPES', 'HYPNO', 100, [['FIELD', 'POLAR STRIPES']]], ['KNOTWORK', 'CALM', 40, [['FIELD', 'KNOTS']]],
+      ['TERRAIN MAP', 'DRIFT', 110, [['FIELD', 'TERRAIN BANDS']]], ['CELL CULTURE', 'DARK', 90, [['FIELD', 'CELLS'], ['FLUID', 'SMOKE', 0.4, 'SCREEN', 120]]],
+      ['RIPPLE TANK', 'PULSE', 190, [['FIELD', 'RIPPLES'], ['WAVEFORM', 'RING', 0.5, 'ADD', 220]]], ['PLASMA CORE', 'STORM', 300, [['FIELD', 'PLASMA RADIAL'], ['FRACTAL', 'PLASMA', 0.4, 'SCREEN', 0]]]],
+    'SCOPES + METERS': [['SPECTRUM CITY', 'PULSE', 180, [['WAVEFORM', 'BARS'], ['GEOMETRIC', 'LANDSCAPE', 0.6, 'ADD', 260]]], ['SCOPE RING', 'NEON', 120, [['WAVEFORM', 'RING']]],
+      ['BAR CODE', 'GLITCH', 0, [['WAVEFORM', 'BARS'], ['TILES', 'PLUS GRID', 0.3, 'DIFF', 0]]], ['XY SCOPE', 'CALM', 100, [['WAVEFORM', 'LISSAJOUS'], ['SHAPES', 'RADAR', 0.4, 'ADD', 120]]],
+      ['HEART MONITOR', 'PULSE', 350, [['SHAPES', 'HEARTBEAT'], ['WAVEFORM', 'RING', 0.4, 'ADD', 0]]], ['SINE STACK', 'DRIFT', 200, [['SHAPES', 'SINE STACK']]],
+      ['EQUALIZER WALL', 'BOUNCE', 40, [['WAVEFORM', 'SPECTRUM'], ['WAVEFORM', 'BARS', 0.6, 'ADD', 200]]], ['RADAR SWEEP', 'DARK', 120, [['SHAPES', 'RADAR'], ['WAVEFORM', 'RING', 0.5, 'ADD', 120]]],
+      ['LASER SHOW', 'NEON', 280, [['SHAPES', 'LASER FAN'], ['SHAPES', 'NEON LINES', 0.6, 'ADD', 180]]], ['LIGHTNING ROD', 'STORM', 220, [['SHAPES', 'LIGHTNING'], ['WAVEFORM', 'SPECTRUM', 0.4, 'ADD', 260]]]],
+    'DARK + MINIMAL': [['BLACK HOLE', 'DARK', 270, [['FRACTAL', 'TUNNEL'], ['FIELD', 'SPIRAL ARMS', 0.4, 'SCREEN', 280]]], ['VOID PULSE', 'DARK', 0, [['WAVEFORM', 'RING']], { sat: 0.3 }],
+      ['SHADOW GRID', 'DARK', 200, [['GEOMETRIC', 'LANDSCAPE']]], ['MIDNIGHT RAIN', 'DARK', 220, [['SHAPES', 'RAIN']]], ['LONE ORBIT', 'CALM', 0, [['SHAPES', 'ORBITS']], { sat: 0.2 }],
+      ['ASH', 'DARK', 30, [['FLUID', 'SMOKE']], { sat: 0.2 }], ['DEEP SONAR', 'DARK', 160, [['SHAPES', 'RADAR']]], ['CHAIN GANG', 'DARK', 0, [['SHAPES', 'CHAINS']]],
+      ['COLD STAR', 'CALM', 200, [['SHAPES', 'STAR BURST']], { sat: 0.4 }], ['MONOLITH', 'DARK', 0, [['GEOMETRIC', 'CUBE']], { sat: 0 }]],
+    PSYCHEDELIC: [['ACID BLOOM', 'STORM', 90, [['FRACTAL', 'PLASMA'], ['KALEIDO', 'FOLD']], { sat: 1.8 }], ['MELT', 'DRIFT', 300, [['FIELD', 'DOMAIN WARP'], ['FLUID', 'FLOW', 0.6, 'ADD', 60]], { sat: 1.7 }],
+      ['TRIP TILES', 'HYPNO', 0, [['TILES', 'TRUCHET LINES'], ['KALEIDO', 'FOLD']], { sat: 1.8 }], ['RAINBOW ROAD', 'NEON', 0, [['GEOMETRIC', 'LANDSCAPE'], ['FIELD', 'PLASMA SINE', 0.5, 'SCREEN', 120]]],
+      ['CANDY SPIRAL', 'HYPNO', 320, [['FIELD', 'SPIRAL ARMS'], ['SPIRO', 'ROSE 7', 0.6, 'ADD', 60]]], ['FLOWER POWER', 'PULSE', 300, [['FIELD', 'FLOWER'], ['SHAPES', 'PETALS', 0.6, 'ADD', 60]]],
+      ['THIRD EYE', 'COSMIC', 280, [['FRACTAL', 'JULIA'], ['WAVEFORM', 'RING', 0.6, 'ADD', 60]]], ['DAYGLO', 'NEON', 60, [['TILES', 'CIRCLE PACK'], ['FIELD', 'INTERFERENCE 2', 0.5, 'DIFF', 180]]],
+      ['MUSHROOM CLOUD', 'STORM', 20, [['FLUID', 'VORTEX'], ['FIELD', 'METABALLS', 0.6, 'ADD', 300]]], ['KALEIDO STORM', 'STORM', 200, [['PARTICLE', 'EMITTER'], ['SHAPES', 'LIGHTNING', 0.5, 'ADD', 60], ['KALEIDO', 'FOLD']]]],
+    'CLUB + STROBE': [['STROBE', 'GLITCH', 0, [['SHAPES', 'PULSE SQUARES']], { sat: 0 }], ['FOUR ON THE FLOOR', 'BOUNCE', 30, [['TILES', 'PLUS GRID'], ['WAVEFORM', 'BARS', 0.5, 'ADD', 180]]],
+      ['WAREHOUSE', 'DARK', 210, [['SHAPES', 'NEON LINES'], ['GEOMETRIC', 'TUNNEL', 0.5, 'ADD', 220]]], ['BASS DROP', 'PULSE', 0, [['SHAPES', 'STAR BURST'], ['SHAPES', 'FIREWORK RINGS', 0.6, 'ADD', 30]]],
+      ['DROP ZONE', 'STORM', 300, [['SHAPES', 'SPIKES'], ['WAVEFORM', 'SPECTRUM', 0.5, 'ADD', 0]]], ['RAVE GRID', 'NEON', 120, [['SHAPES', 'ROTATING GRID'], ['SHAPES', 'LASER FAN', 0.6, 'ADD', 300]]],
+      ['SUB QUAKE', 'PULSE', 260, [['FIELD', 'RIPPLES'], ['SHAPES', 'CIRCLE WAVES', 0.6, 'ADD', 260]]], ['LASER TUNNEL', 'NEON', 180, [['SHAPES', 'POLY TUNNEL 4'], ['SHAPES', 'LASER FAN', 0.6, 'ADD', 300]]],
+      ['PEAK TIME', 'STORM', 50, [['SHAPES', 'PULSE SQUARES'], ['PARTICLE', 'EMITTER', 0.6, 'ADD', 300]]], ['AFTER HOURS', 'CALM', 250, [['SHAPES', 'PENDULUMS'], ['FIELD', 'NEBULA', 0.4, 'SCREEN', 300]]]],
+  };
+  const VARS = ['ALT', 'INVERSE', 'FAST', 'DREAM', 'MIRROR'];
+  const fitB = (b) => { for (const d of DEST) b[d[0]] = clamp(b[d[0]], d[2], d[3]); return b; };
+  function variation(p, kind) { const q = clone(p), b = q.base; q.name = p.name + ' · ' + kind; q.of = p.name;
+    if (kind === 'ALT') { b.hue = (b.hue + 120) % 360; b.sat *= 1.1; b.symm = b.symm >= 8 ? b.symm - 3 : b.symm + 2; for (const l of q.layers) l.hue = (l.hue + 60) % 360; }
+    if (kind === 'INVERSE') { b.hue = (b.hue + 180) % 360; b.contrast *= 1.2; b.bright *= 0.9; for (const l of q.layers.slice(1)) if (l.blend === 'ADD') l.blend = 'DIFF'; }
+    if (kind === 'FAST') { b.speed *= 1.7; b.spin *= 2; b.echo *= 0.8; for (const m of q.mods) { m.rel = Math.round(m.rel * 0.6); m.amt = +clamp(m.amt * 1.2, -1, 1).toFixed(2); }
+      if (!q.mods.some((m) => m.dst === 'flash')) q.mods.push(M('BEAT', 'flash', 0.45, { rel: 80 })); }
+    if (kind === 'DREAM') { b.echo = 0.95; b.blur += 2; b.speed *= 0.5; b.spin *= 0.5; b.glow += 0.2; b.fzoom = 1.04; b.contrast *= 0.9; for (const m of q.mods) m.rel = Math.round(m.rel * 2); }
+    if (kind === 'MIRROR') { if (q.layers.some((l) => l.eng === 'KALEIDO')) { b.symm = b.symm === 12 ? 4 : Math.min(12, b.symm + 4); q.layers.find((l) => l.eng === 'KALEIDO').obj = 'MIRROR H'; }
+      else q.layers.push(L('KALEIDO', 'FOLD', 1, 'ALPHA')); }
+    fitB(b); return q; }
+  const BANKS = { CLASSIC: FACTORY };
+  for (const bk in BANK_SPEC) BANKS[bk] = BANK_SPEC[bk].map(([name, mood, hue, ly, extra]) => { const md = MOOD[mood];
+    return P(name, { ...md[0], hue, ...(extra || {}) }, ly.map(([e, o, op, bl, h]) => L(e, o, op === undefined ? 1 : op, bl || 'ALPHA', h || 0)), md[1]()); });
+  for (const bk in BANKS) for (const p of BANKS[bk]) p.bank = bk;
+  const BANK_ALL = {}; for (const bk in BANKS) BANK_ALL[bk] = BANKS[bk].flatMap((p) => [p, ...VARS.map((k) => ({ ...variation(p, k), bank: bk }))]);
+  const LIBRARY = Object.values(BANK_ALL).flat();
   const KEY = 'tofalosVis1';
   const S = (() => { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     const d = { cur: clone(FACTORY[0]), bands: BANDS.map((_, i) => ({ sens: 0.5, smooth: 0.3, thr: 0.05, atk: 5, rel: i < 2 ? 160 : 220, gain: 0 })),
-      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], tab: 'MODULATION', band: 1, eqOn: true, pad: { hx: 0, hy: 1, ax: 0.5, ay: 0.5 } };
+      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], bank: 'CLASSIC', tab: 'MODULATION', band: 1, eqOn: true, pad: { hx: 0, hy: 1, ax: 0.5, ay: 0.5 } };
     if (!(s && s.cur && s.bands)) return d;
     const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) }, pad: { ...d.pad, ...(s.pad || {}) } };
     if (typeof o.tl.every === 'number') o.tl.every = { 4: '1 BAR', 8: '2 BARS', 16: '4 BARS', 32: '8 BARS', 64: '16 BARS' }[o.tl.every] || '4 BARS';
@@ -478,7 +568,7 @@
   // engine / object switch on a layer: the changed look fades in over CROSSFADE TIME (MORPH can't glide shapes, so it fades)
   function swapLook(i, eng, obj, host, mode) { const p = clone(S.cur); p.layers[i].eng = eng; p.layers[i].obj = obj; p.name = S.cur.name;
     loadPreset(p, S.tl.mode === 'MORPH' || S.tl.mode === 'RANDOM' ? 'FADE' : S.tl.mode); if (host.__mode !== 'full') ui.build(host, mode); }
-  const playlist = () => FACTORY.concat(S.user);
+  const playlist = () => (BANK_ALL[S.bank] || LIBRARY).concat(S.user);
   // tempo-synced changes: locked to the DAW's beat position while it plays, else to its tempo, the detected BPM or 120
   const DIVS = { '1/32T': 1 / 12, '1/32': 1 / 8, '1/16T': 1 / 6, '1/16': 1 / 4, '1/8T': 1 / 3, '1/8': 1 / 2, '1/4T': 2 / 3, '1/4': 1, '1/2': 2, '1 BAR': 4, '2 BARS': 8, '4 BARS': 16, '8 BARS': 32, '16 BARS': 64 };
   const beatPos = (t) => { const h = A.host; if (h && h.playing && h.bpm > 0) return h.ppq + ((performance.now() - h.at) / 1000) * h.bpm / 60;
@@ -574,6 +664,8 @@
   .xfb{display:flex;align-items:center;gap:4px;padding:2px 5px;border:2px solid #1C1B19;border-radius:4px;background:#1C1B19}
   .xfl{font-weight:900;font-size:11.5px;letter-spacing:.08em;line-height:1.05;color:#F2B200;text-align:right;white-space:nowrap;margin-right:2px}
   .xfv{min-width:78px;height:24px;display:flex;align-items:center;justify-content:center;padding:0 6px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:14px;letter-spacing:.05em;color:#7CFF6B;white-space:nowrap}
+  .pnm{flex:1;min-width:0;height:24px;display:flex;align-items:center;justify-content:center;padding:0 4px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:12px;color:#7CFF6B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button.vb>span{min-height:18px;font-size:10.5px;padding:0 5px}
   button.on>span{background:#FFB43A;color:#1C1B19;box-shadow:0 0 10px 2px rgba(255,170,40,.55),inset 0 0 6px rgba(255,255,255,.5)}
   .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
   .sec{font-size:12px;font-weight:800;letter-spacing:.12em;border-bottom:2px solid #1C1B19;padding-bottom:2px;margin-bottom:4px}
@@ -655,6 +747,11 @@
       const d1 = el('<div style="display:flex;gap:4px"></div>'); side.appendChild(el('<span class="lbl">DISPLAY</span>')); side.appendChild(d1);
       d1.appendChild(B('▣ WINDOW', !fsEl, () => ui.fs(false))); d1.appendChild(B('⛶ FULL SCREEN', !!fsEl, () => ui.fs(true)));
       side.appendChild(B('⚄ RANDOM', false, randomNow));
+      side.appendChild(el('<span class="lbl">PRESET · ' + LIBRARY.length + ' LOOKS</span>'));
+      side.appendChild(sel(Object.keys(BANKS), S.bank, (x) => { S.bank = x; loadPreset(BANK_ALL[x][0], S.tl.mode); ui.build(host, mode); }));
+      const pr = el('<div style="display:flex;gap:3px;align-items:center"></div>'); side.appendChild(pr);
+      const stepP = (d) => { const list = BANK_ALL[S.bank] || LIBRARY, i = list.findIndex((p) => p.name === S.cur.name); loadPreset(list[(i + d + list.length) % list.length], S.tl.mode); ui.build(host, mode); };
+      pr.appendChild(B('◂', false, () => stepP(-1))); pr.appendChild(el('<span class="pnm"></span>')).textContent = S.cur.name; pr.appendChild(B('▸', false, () => stepP(1)));
       side.appendChild(el('<span class="lbl">CHANGE ON THE BEAT</span>'));
       const d2 = el('<div style="display:flex;gap:4px;align-items:center"></div>'); side.appendChild(d2);
       d2.appendChild(B(S.tl.auto ? 'AUTO ON' : 'AUTO OFF', S.tl.auto, () => { S.tl.auto = !S.tl.auto; save(); ui.build(host, mode); })); d2.appendChild(sel(Object.keys(DIVS), S.tl.every, (x) => (S.tl.every = x)));
@@ -778,13 +875,16 @@
     PRESETS(t, host, mode) {
       t.innerHTML = '<div class="sec">PRESETS · GENERATOR · A/B MORPH</div>';
       const r = el('<div class="row" style="flex-wrap:wrap"></div>'); t.appendChild(r);
-      const f = el('<div class="col" style="flex:1;min-width:420px"><span class="lbl">FACTORY</span><div style="display:flex;flex-wrap:wrap;gap:3px"></div><span class="lbl">YOURS</span><div class="us" style="display:flex;flex-wrap:wrap;gap:3px"></div></div>'); r.appendChild(f);
-      FACTORY.forEach((p) => f.children[1].appendChild(B(p.name, S.cur.name === p.name, () => { loadPreset(p, S.tl.mode); })));
+      const f = el('<div class="col" style="flex:1;min-width:820px"><span class="lbl">LIBRARY · ' + LIBRARY.length + ' LOOKS · BANK → LOOK → VARIATION</span><div class="row" style="gap:6px;align-items:flex-start"><div class="bks col" style="gap:3px;width:150px;flex:none"></div><div class="pl col" style="gap:3px;flex:1;max-height:470px;overflow:auto"></div></div><span class="lbl">YOURS</span><div class="us" style="display:flex;flex-wrap:wrap;gap:3px"></div></div>'); r.appendChild(f);
+      for (const bk in BANKS) { const b = B(bk + '&nbsp;<i style="opacity:.6;font-style:normal">' + BANK_ALL[bk].length + '</i>', S.bank === bk, () => { S.bank = bk; save(); ui.build(host, mode); }); b.style.width = '100%'; f.querySelector('.bks').appendChild(b); }
+      for (const p of BANKS[S.bank] || BANKS.CLASSIC) { const row = el('<div style="display:flex;gap:3px;align-items:center"></div>'); f.querySelector('.pl').appendChild(row);
+        const mb = B(p.name, S.cur.name === p.name, () => loadPreset(p, S.tl.mode)); mb.style.cssText = 'flex:none;width:200px'; row.appendChild(mb);
+        for (const k of VARS) { const v = BANK_ALL[p.bank].find((q) => q.name === p.name + ' · ' + k); row.appendChild(B(k, S.cur.name === v.name, () => loadPreset(v, S.tl.mode), 'vb')).style.flex = 'none'; } }
       S.user.forEach((p, i) => { const b = B((S.fav.includes(p.name) ? '★ ' : '') + p.name, S.cur.name === p.name, () => loadPreset(p, S.tl.mode)); b.oncontextmenu = (e) => { e.preventDefault(); S.user.splice(i, 1); save(); ui.build(host, mode); }; f.querySelector('.us').appendChild(b); });
       if (!S.user.length) f.querySelector('.us').appendChild(el('<span class="note">none yet: SAVE stores the current look (right-click a saved one to delete it)</span>'));
       const g = el('<div class="col" style="width:300px"><span class="lbl">GENERATE · MUTATE · SAVE</span><div style="display:flex;flex-wrap:wrap;gap:3px"></div></div>'); r.appendChild(g);
       const gb = g.lastChild; gb.appendChild(B('⚄ GENERATE', false, randomNow)); gb.appendChild(B('MUTATE', false, () => loadPreset(mutate(S.cur, ui.mut || 0.3), 'MORPH')));
-      gb.appendChild(B('SAVE', false, () => { const p = clone(S.cur); if (/^GEN |\*$/.test(p.name) || FACTORY.some((q) => q.name === p.name)) p.name = 'MY LOOK ' + (S.user.length + 1); S.user.push(p); S.cur.name = p.name; save(); ui.build(host, mode); }));
+      gb.appendChild(B('SAVE', false, () => { const p = clone(S.cur); if (/^GEN |\*$/.test(p.name) || LIBRARY.some((q) => q.name === p.name)) p.name = 'MY LOOK ' + (S.user.length + 1); S.user.push(p); S.cur.name = p.name; save(); ui.build(host, mode); }));
       gb.appendChild(B('★ FAVOURITE', S.fav.includes(S.cur.name), () => { const i = S.fav.indexOf(S.cur.name); if (i >= 0) S.fav.splice(i, 1); else S.fav.push(S.cur.name); save(); ui.build(host, mode); }));
       const gk = el('<div style="display:flex;gap:2px"></div>'); g.appendChild(gk); knob(gk, 'MUTATE AMT', () => ui.mut || 0.3, (x) => (ui.mut = x), 0, 1, (x) => Math.round(x * 100) + ' %', 0.3);
       const ab = el('<div class="col" style="width:230px"><span class="lbl">A / B MORPH</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(ab);
@@ -837,6 +937,6 @@
     c.layers.forEach((l, i) => { const k = used.indexOf(l.eng); if (k >= 0) ln(E[k], Ly[i], '#36C5F0', l.on ? 0.8 : 0.15); });
     g.innerHTML = links + s;
   };
-  window.TofalosVisual = { S, A, ui, ENG, generate, mutate, randomNow, rollAnalysis, compileEq, factory: FACTORY };
+  window.TofalosVisual = { S, A, ui, ENG, generate, mutate, randomNow, rollAnalysis, compileEq, factory: FACTORY, banks: BANK_ALL, library: LIBRARY };
   requestAnimationFrame(tick);
 })();
