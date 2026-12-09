@@ -65,7 +65,13 @@
     const big = (t) => !monOpen && (t === 'OUTPUT' || t === 'SCOPE');
     // VISUAL (19): audio-reactive visuals, drawn by ui/visual.js inside <tf-vis> (its own shadow DOM)
     if (byT.SCOPE) { const offV = !!wOff.VISUAL;
-      byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 6 ENGINES', blocks: [], full: false, viewFlip: null, hasLock: false, hasG: false,
+      const lkV = !!(this.state.locks || {}).VISUAL, dV = !!(this.state.dice || {}).VISUAL, LB = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
+      // dice = follow master RANDOM, lock = keep VISUAL out of it (same look as the other devices)
+      const diceV = { hasLock: true, locked: lkV, diceOn: dV, lockName: (lkV ? 'Unlock ' : 'Lock ') + 'VISUAL', diceName: lkV ? 'VISUAL is locked' : (dV ? 'Take VISUAL out of RANDOM ALL' : 'Include VISUAL in RANDOM ALL'),
+        lockCol: lkV ? '#FFB43A' : '#7A7464', diceCol: lkV ? '#4A453A' : dV ? '#F2B200' : '#6A6352', shackle: lkV ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5',
+        lockStyle: LB + 'cursor: pointer' + (lkV ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: LB + (lkV ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dV && !lkV ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
+        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), VISUAL: !lkV } }), roll: () => { if (!lkV) this.setState({ dice: { ...(this.state.dice || {}), VISUAL: !dV } }); } };
+      byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 6 ENGINES', blocks: [], full: false, viewFlip: null, ...diceV, hasG: false,
         powOn: !offV, powName: (offV ? 'Turn on ' : 'Turn off ') + 'VISUAL', powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), VISUAL: !offV } }),
         numStyle: 'font-size: 12px; font-weight: 800; color: ' + (offV ? '#FFE9E0' : '#1C1B19') + '; background: ' + (offV ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (offV ? '; box-shadow: 0 0 6px #D8261C99' : '') };
       all.push(byT.VISUAL); }
@@ -235,5 +241,9 @@
     return { rackMonStyle: B(mon), rackMonTxt: mon ? '◂ MONITOR' : '▸ MONITOR', rackMonOn: mon, rackMonFlip: () => this.setState({ rackMon: !mon }),
       rackAllStyle: B(false), rackAllFull: () => this.setAllViews('full'), rackAllComp: () => this.setAllViews('compact'), rackAllGraph: () => this.setAllViews('graph'),
       rackManyStyle: B(many), rackManyOn: many, rackManyFlip: () => this.setState({ rackMany: !many }),
+      animStopOn: !!st.animStop, animStopTxt: st.animStop ? '▶ START ANIMATIONS' : '■ STOP ANIMATIONS',
+      animStopName: st.animStop ? 'Animations stopped: press to start them again' : 'Stop all animations and displays (saves processing power; sound keeps playing)',
+      animStopStyle: B(false).replace('#2E2A20', st.animStop ? '#D8261C' : '#2E2A20').replace('#C9C2AE', st.animStop ? '#FFE9E0' : '#C9C2AE') + (st.animStop ? '; box-shadow: 0 0 8px #D8261C99' : ''),
+      animStopFlip: () => { const on = !this.state.animStop; window.__tfAnimStop = on; this.setState({ animStop: on, toast: on ? 'ANIMATIONS STOPPED' : 'ANIMATIONS RUNNING' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1500); },
       rackShows: ['scope', 'keys', 'leds', 'seq'].map(tg), ioBasicStyle: B(!ioF), ioFullStyle: B(ioF), ioBasic: () => this.setState({ ioFull: false }), ioFullPick: () => this.setState({ ioFull: true }) };
   }

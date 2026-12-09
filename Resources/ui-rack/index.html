@@ -37,6 +37,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <span style="font-size: 18px; font-weight: 700; letter-spacing: .18em; white-space: nowrap; color: {{th.text}}">RACK · BASS SYNTH</span>
 </div>
 <div style="position: relative; display: flex; align-items: center; gap: 6px; margin-left: auto">
+<button class="tf-btn" onClick="{{animStopFlip}}" aria-pressed="{{animStopOn}}" aria-label="{{animStopName}}" title="{{animStopName}}" style="{{animStopStyle}}; height: 40px; margin-right: 10px">{{animStopTxt}}</button>
 <button class="tf-btn" onClick="{{rollAll}}" aria-label="Randomize all windows with the dice on (locked windows are skipped)" title="Randomize all unlocked windows" style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; margin-right: 14px"><span style="{{rLens}}"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="#F2B200"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg>RANDOM ALL</span></button>
 <span style="font-size: 14px; font-weight: 800; letter-spacing: .14em; color: {{th.dim}}; margin-right: 4px">PRESET</span>
 <button class="tf-btn" onClick="{{presetPrev}}" aria-label="Previous preset" style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 40px"><span style="{{pLens}}">◂</span></button>
@@ -1257,6 +1258,7 @@ class Component extends DCLogic {
       let t = this.state.t;
       if (t >= 0) { t += dt; if (t > Math.max(this.total('amp'), this.total('filt'))) t = -1; }
       const mv = this.xyPlay(now);
+      if (this.state.animStop) { if (mv) { this.noHist = true; this.setState({ v: { ...this.state.v, ...mv } }); this.noHist = false; } last = now; this.raf = requestAnimationFrame(tick); return; }
       if (mv) { this.noHist = true; this.setState({ t, phase: (this.state.phase + dt * 0.0007) % 1, v: { ...this.state.v, ...mv } }); this.noHist = false; }
       else this.setState({ t, phase: (this.state.phase + dt * 0.0007) % 1 });
       this.raf = requestAnimationFrame(tick);
@@ -1296,7 +1298,7 @@ class Component extends DCLogic {
   setV(id, x) { this.setState({ v: { ...this.state.v, [id]: x } }); }
   roll(title) { if ((this.state.locks || {})[title]) return; this.setState(this.rollPatch(title, this.state.v)); }
   // master RANDOM: every window whose dice is on and that is not locked, as one undo step (all dice start off)
-  rollAll() { const on = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'].filter((t) => (this.state.dice || {})[t] && !(this.state.locks || {})[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.setState({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'TURN A WINDOW DICE ON FIRST' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
+  rollAll() { const on = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'].filter((t) => (this.state.dice || {})[t] && !(this.state.locks || {})[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; if ((this.state.dice || {}).VISUAL && !(this.state.locks || {}).VISUAL && window.TofalosVisual) { window.TofalosVisual.randomNow(); on.push('VISUAL'); } this.setState({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'TURN A WINDOW DICE ON FIRST' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
   rollPatch(title, base) {
     const R = Math.random, secs = RSEC[title] || [], v = { ...base }, up = {};
     const rnd = (d) => { const k = d[3]; return k === 'f' || k === 'k' ? R() : k === 'c' ? Math.floor(R() * d[9].length) : k === 'm' ? Math.floor(R() * (1 << d[9].length)) : R() < 0.5; };
@@ -1565,7 +1567,13 @@ class Component extends DCLogic {
     const big = (t) => !monOpen && (t === 'OUTPUT' || t === 'SCOPE');
     // VISUAL (19): audio-reactive visuals, drawn by ui/visual.js inside <tf-vis> (its own shadow DOM)
     if (byT.SCOPE) { const offV = !!wOff.VISUAL;
-      byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 6 ENGINES', blocks: [], full: false, viewFlip: null, hasLock: false, hasG: false,
+      const lkV = !!(this.state.locks || {}).VISUAL, dV = !!(this.state.dice || {}).VISUAL, LB = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
+      // dice = follow master RANDOM, lock = keep VISUAL out of it (same look as the other devices)
+      const diceV = { hasLock: true, locked: lkV, diceOn: dV, lockName: (lkV ? 'Unlock ' : 'Lock ') + 'VISUAL', diceName: lkV ? 'VISUAL is locked' : (dV ? 'Take VISUAL out of RANDOM ALL' : 'Include VISUAL in RANDOM ALL'),
+        lockCol: lkV ? '#FFB43A' : '#7A7464', diceCol: lkV ? '#4A453A' : dV ? '#F2B200' : '#6A6352', shackle: lkV ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5',
+        lockStyle: LB + 'cursor: pointer' + (lkV ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: LB + (lkV ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dV && !lkV ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
+        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), VISUAL: !lkV } }), roll: () => { if (!lkV) this.setState({ dice: { ...(this.state.dice || {}), VISUAL: !dV } }); } };
+      byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 6 ENGINES', blocks: [], full: false, viewFlip: null, ...diceV, hasG: false,
         powOn: !offV, powName: (offV ? 'Turn on ' : 'Turn off ') + 'VISUAL', powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), VISUAL: !offV } }),
         numStyle: 'font-size: 12px; font-weight: 800; color: ' + (offV ? '#FFE9E0' : '#1C1B19') + '; background: ' + (offV ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (offV ? '; box-shadow: 0 0 6px #D8261C99' : '') };
       all.push(byT.VISUAL); }
@@ -1735,6 +1743,10 @@ class Component extends DCLogic {
     return { rackMonStyle: B(mon), rackMonTxt: mon ? '◂ MONITOR' : '▸ MONITOR', rackMonOn: mon, rackMonFlip: () => this.setState({ rackMon: !mon }),
       rackAllStyle: B(false), rackAllFull: () => this.setAllViews('full'), rackAllComp: () => this.setAllViews('compact'), rackAllGraph: () => this.setAllViews('graph'),
       rackManyStyle: B(many), rackManyOn: many, rackManyFlip: () => this.setState({ rackMany: !many }),
+      animStopOn: !!st.animStop, animStopTxt: st.animStop ? '▶ START ANIMATIONS' : '■ STOP ANIMATIONS',
+      animStopName: st.animStop ? 'Animations stopped: press to start them again' : 'Stop all animations and displays (saves processing power; sound keeps playing)',
+      animStopStyle: B(false).replace('#2E2A20', st.animStop ? '#D8261C' : '#2E2A20').replace('#C9C2AE', st.animStop ? '#FFE9E0' : '#C9C2AE') + (st.animStop ? '; box-shadow: 0 0 8px #D8261C99' : ''),
+      animStopFlip: () => { const on = !this.state.animStop; window.__tfAnimStop = on; this.setState({ animStop: on, toast: on ? 'ANIMATIONS STOPPED' : 'ANIMATIONS RUNNING' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1500); },
       rackShows: ['scope', 'keys', 'leds', 'seq'].map(tg), ioBasicStyle: B(!ioF), ioFullStyle: B(ioF), ioBasic: () => this.setState({ ioFull: false }), ioFullPick: () => this.setState({ ioFull: true }) };
   }
   renderVals() {
@@ -2506,6 +2518,7 @@ class Component extends DCLogic {
     const comp = window.__dc; if (!comp) return;
     const host = document.querySelector('tf-vis'), off = !!((comp.state.winOff || {}).VISUAL), mode = host ? host.getAttribute('data-mode') : '';
     if (host && host.__mode !== mode) ui.build(host, mode);
+    if (window.__tfAnimStop || comp.state.animStop) return;   // master STOP: no drawing at all
     if (!host && !fsEl) return;
     if (S.out.fps === 30 && now - last < 30) return;
     const dt = clamp((now - (last || now)) / 1000, 0, 0.1); last = now; const t = (now - t0) / 1000;
@@ -2755,7 +2768,7 @@ class Component extends DCLogic {
     c.layers.forEach((l, i) => { const k = used.indexOf(l.eng); if (k >= 0) ln(E[k], Ly[i], '#36C5F0', l.on ? 0.8 : 0.15); });
     g.innerHTML = links + s;
   };
-  window.TofalosVisual = { S, A, ui, generate, mutate, compileEq, factory: FACTORY };
+  window.TofalosVisual = { S, A, ui, generate, mutate, randomNow, compileEq, factory: FACTORY };
   requestAnimationFrame(tick);
 })();
 </script>

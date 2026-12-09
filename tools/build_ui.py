@@ -42,6 +42,8 @@ if RACK:
         '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin: 0 8px 0 40px">I / O</span>'
         '<button class="tf-btn" onClick="{{ioBasic}}" style="{{ioBasicStyle}}">BASIC</button>'
         '<button class="tf-btn" onClick="{{ioFullPick}}" style="{{ioFullStyle}}">FULL</button></div>\n')
+    # master STOP (rack): halts all animations / displays to save processing power; sound is not affected
+    xdc = sub1(xdc, '<button class="tf-btn" onClick="{{rollAll}}"', '<button class="tf-btn" onClick="{{animStopFlip}}" aria-pressed="{{animStopOn}}" aria-label="{{animStopName}}" title="{{animStopName}}" style="{{animStopStyle}}; height: 40px; margin-right: 10px">{{animStopTxt}}</button>\n<button class="tf-btn" onClick="{{rollAll}}"')
     xdc = sub1(xdc, '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"',
         BAR + '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"')
     FOLD = ('<sc-if value="{{%s.hasRv}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Device view" style="{{%s.rvBox}}">'
@@ -89,6 +91,10 @@ if RACK:
     script = sub1(script, "this.state.xyExp ? '6 PADS' : '2 PADS'", "this.state.xyExp ? '6 PADS' : '4 PADS'")
     script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
     script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { ctl, faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
+    # master RANDOM also rolls VISUAL when its dice is on and it is not locked
+    script = sub1(script, "for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) };", "for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; if ((this.state.dice || {}).VISUAL && !(this.state.locks || {}).VISUAL && window.TofalosVisual) { window.TofalosVisual.randomNow(); on.push('VISUAL'); }")
+    # master STOP: the frame loop stops redrawing (only X/Y pad playback, which moves the sound, still runs)
+    script = sub1(script, "      const mv = this.xyPlay(now);\n", "      const mv = this.xyPlay(now);\n      if (this.state.animStop) { if (mv) { this.noHist = true; this.setState({ v: { ...this.state.v, ...mv } }); this.noHist = false; } last = now; this.raf = requestAnimationFrame(tick); return; }\n")
     script = sub1(script, '\n  renderVals() {', '\n' + (ui / 'rack.js').read_text(encoding='utf-8') + '  renderVals() {')
 bridge = (ui / 'bridge.js').read_text(encoding='utf-8')
 visual = ('<script>' + (ui / 'visual.js').read_text(encoding='utf-8') + '</script>\n<script>' + (ui / 'instrument.js').read_text(encoding='utf-8') + '</script>\n') if RACK else ''   # VISUAL device (rack only)

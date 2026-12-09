@@ -376,6 +376,7 @@
     const comp = window.__dc; if (!comp) return;
     const host = document.querySelector('tf-vis'), off = !!((comp.state.winOff || {}).VISUAL), mode = host ? host.getAttribute('data-mode') : '';
     if (host && host.__mode !== mode) ui.build(host, mode);
+    if (window.__tfAnimStop || comp.state.animStop) return;   // master STOP: no drawing at all
     if (!host && !fsEl) return;
     if (S.out.fps === 30 && now - last < 30) return;
     const dt = clamp((now - (last || now)) / 1000, 0, 0.1); last = now; const t = (now - t0) / 1000;
@@ -625,6 +626,6 @@
     c.layers.forEach((l, i) => { const k = used.indexOf(l.eng); if (k >= 0) ln(E[k], Ly[i], '#36C5F0', l.on ? 0.8 : 0.15); });
     g.innerHTML = links + s;
   };
-  window.TofalosVisual = { S, A, ui, generate, mutate, compileEq, factory: FACTORY };
+  window.TofalosVisual = { S, A, ui, generate, mutate, randomNow, compileEq, factory: FACTORY };
   requestAnimationFrame(tick);
 })();
