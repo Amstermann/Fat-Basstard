@@ -6,7 +6,7 @@ import base64, pathlib, re, sys
 # python tools/build_ui.py         -> Resources/ui/index.html       (Tofalos, the wide VST window)
 # python tools/build_ui.py rack    -> Resources/ui-rack/index.html  (Tofalos Rack: folding rack devices, monitor panel)
 RACK = len(sys.argv) > 1 and sys.argv[1] == 'rack'
-W = 1920 if RACK else 3100
+W = 1950 if RACK else 3100
 
 root = pathlib.Path(__file__).resolve().parent.parent
 ui = root / 'ui'
@@ -79,8 +79,10 @@ script = re.search(r'<script type="text/x-dc" data-dc-script[^>]*>(.*?)</script>
 # windows share each row's spare width, so every row reaches the right edge (no dark gap at the end of a row)
 script = script.replace("'0 0 auto'", "'1 1 auto'").replace("'1 1 0'", "'1 1 auto'")
 if RACK:
+    script = sub1(script, 'nPads = st.xyExp ? 6 : 2,', 'nPads = st.xyExp ? 6 : 4,')   # 4 X/Y pads in the rack
+    script = sub1(script, "this.state.xyExp ? '6 PADS' : '2 PADS'", "this.state.xyExp ? '6 PADS' : '4 PADS'")
     script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
-    script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
+    script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { ctl, faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
     script = sub1(script, '\n  renderVals() {', '\n' + (ui / 'rack.js').read_text(encoding='utf-8') + '  renderVals() {')
 bridge = (ui / 'bridge.js').read_text(encoding='utf-8')
 if RACK: bridge = sub1(bridge, 'const BW = 3100;', 'const BW = %d;' % W)
@@ -90,6 +92,12 @@ faces = ''.join(
     % (w, base64.b64encode((ui / 'fonts' / f'BarlowCondensed-{w}.woff2').read_bytes()).decode())
     for w in (500, 600, 700, 800))
 
+RACK_CSS = '''
+[data-rk="KEY · SCALE"] > div:nth-child(2) > div:first-child{zoom:2}
+[data-rk="ARPEGGIATOR"] > div:nth-child(2) > div[style*="background:"]{zoom:1.12;order:1}
+[data-rk="GRAPHIC EQ"] > div:nth-child(2) > div:has(svg){zoom:1.7}
+[data-rk="FX X/Y PADS"] > div:nth-child(2) > div:first-child{max-width:none !important;flex-wrap:nowrap !important}
+''' if RACK else ''
 page = f'''<!doctype html>
 <html lang="en">
 <head>
@@ -97,7 +105,7 @@ page = f'''<!doctype html>
 <title>{'Tofalos Rack' if RACK else 'Tofalos'}</title>
 <style>
 {faces}html,body{{margin:0;background:#23221F;overflow-x:hidden;overflow-y:auto}}
-#dc-root{{transform-origin:0 0}}
+#dc-root{{transform-origin:0 0}}{RACK_CSS}
 </style>
 </head>
 <body>

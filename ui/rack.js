@@ -71,8 +71,7 @@
       if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, hasLock: false, rk: t, sub: moved ? FROM[t] : '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
         style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
       // COMPACT / FULL: the window exactly as designed (its BASIC or FULL view), centred on the faceplate
-      return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, body: (m.body || '') + '; justify-content: center; align-self: center',
-        style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
+      return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, ...this.rackShape(m, X), style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
     };
     const inRack = ORDER.filter((t) => byT[t] && t !== 'LEVELS' && (monOpen ? t !== 'SCOPE' : true));
     const devList = inRack.map((t) => device(byT[t]));
@@ -83,10 +82,36 @@
     else mods.push({ isStack: true, sf: '0 0 46px; ' + dark + 'padding: 4px', mods: [{ isMod: true, rk: 'MONCLOSED', num: '▸', title: 'MONITOR · CLOSED', sub: '', blocks: [], body: 'display: none', hasLock: false, hasG: false, hasView: false, hasExp: false, hasFold: false,
       powFlip: () => this.setState({ rackMon: true }), powOn: false, powName: 'Open the monitor panel', numStyle: 'font-size: 14px; font-weight: 800; color: #1C1B19; background: #F2B200; border: 2px solid #000; border-radius: 3px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit',
       style: 'display: flex; flex-direction: column; color: #F2B200' }] }, { isGap: true });
-    mods.push({ isStack: true, mods: devList, sf: '1 1 auto; max-width: 1040px; ' + rail });
+    mods.push({ isStack: true, mods: devList, sf: '1 1 auto; max-width: 1070px; ' + rail });
     mods.push({ isGap: true }, { isStack: true, mods: devList.map((d) => this.ioRow(d)), sf: '0 0 340px; ' + dark + 'padding: 6px 4px; gap: 4px; ' });
     if (!this.rackAlignTimer) this.rackAlignTimer = setInterval(() => this.rackAlign(), 150);
     return [{ mods }];
+  }
+  // rack faceplate layouts (Geo): dials spread horizontally across the faceplate; KEY · SCALE piano x2 with its
+  // controls on the left; ARPEGGIATOR bigger with MODE + RATE switches in two columns on the left; GRAPHIC EQ bigger
+  // with its switch at the side (the CSS for the zoomed parts is in tools/build_ui.py)
+  rackShape(m, X) {
+    const t = m.title, ROWB = 'display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 26px; align-items: center; justify-content: center; align-self: stretch';
+    const flat = (b) => (b && b.grid ? { ...b, grid: b.grid.replace(/width: \d+px/, 'width: auto').replace('flex-wrap: wrap', 'flex-wrap: nowrap') } : b);
+    const D = (id) => DEFS.find((d) => d[0] === id);
+    const SPREAD = ['KEY · SCALE', 'OUTPUT', 'EFFECTS', 'ARPEGGIATOR', 'FILTER', 'DRIVE', 'PITCH · GLIDE', 'SUB', 'NOISE', 'A / B MIX'];
+    if (t === 'ARPEGGIATOR' && X.ctl) {
+      const cols = { style: 'display: flex; flex-direction: column; gap: 6px; flex: none; order: -1', grid: 'display: flex; flex-wrap: nowrap; gap: 10px; align-items: flex-start',
+        ctls: [X.ctl(D('arpMode'), 84, 1), X.ctl(D('arpRate'), 84, 1)], hasScreen: false, hasSel: false, hasTitle: false };
+      const rest = [];
+      for (const b of m.blocks || []) for (const c of (b && b.ctls) || []) if (!/^(Mode|Rate)$/i.test(c.label || '') && !(c.selAria || '').match(/MODE|RATE/)) rest.push(c);
+      const knobs = { style: 'display: flex; flex-direction: column; gap: 6px; flex: none; order: 2', grid: 'display: grid; grid-template-columns: repeat(2, auto); gap: 8px 10px; align-items: end', ctls: rest, hasScreen: false, hasSel: false, hasTitle: false };
+      return { blocks: [cols, knobs], body: ROWB + '; flex-wrap: nowrap; gap: 12px 16px' };
+    }
+    if (t === 'GRAPHIC EQ' && X.ctl) {
+      const sw = { style: 'display: flex; flex-direction: column; gap: 6px; flex: none', grid: 'display: flex; flex-direction: column; gap: 8px', ctls: [X.ctl(D('geqOn'), 96)], hasScreen: false, hasSel: false, hasTitle: false };
+      return { blocks: [sw], body: ROWB + '; flex-wrap: nowrap' };
+    }
+    if (t === 'KEY · SCALE') return { blocks: (m.blocks || []).map(m.full ? (b) => b : flat), body: ROWB + '; flex-direction: row-reverse; flex-wrap: ' + (m.full ? 'wrap' : 'nowrap') };
+    // a block with a screen on top and dials underneath becomes screen | dials side by side
+    const split = (bs) => [].concat(...bs.map((b) => (b && b.hasScreen && (b.ctls || []).length ? [{ ...b, ctls: [], grid: 'display: none', hasTitle: false, style: 'display: flex; flex-direction: column; width: 300px; flex: none' }, flat({ ...b, hasScreen: false })] : [flat(b)])));
+    if (SPREAD.includes(t)) return { blocks: split(m.blocks || []), body: ROWB };
+    return { body: (m.body || '') + '; justify-content: center; align-self: center' };
   }
   // one device's view; FULL / COMPACT also switch the window's own BASIC / FULL view. KEEP MANY OPEN off: the others go to GRAPH
   setRackView(m, v) {
