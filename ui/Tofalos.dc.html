@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tofalos wide layout</title>
+<title>Fat Basstard wide layout</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -22,7 +22,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <div aria-hidden="true" style="height: 16px; background: repeating-linear-gradient(45deg, #F2B200 0 18px, #1C1B19 18px 36px)"></div>
 <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; gap: 24px">
 <div style="display: flex; align-items: baseline; gap: 14px">
-<h1 style="margin: 0; font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: .04em; color: {{th.title}}">TOFALOS</h1>
+<h1 style="margin: 0; font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: .04em; color: {{th.title}}">FAT BASSTARD</h1>
 <span style="font-size: 18px; font-weight: 700; letter-spacing: .18em; color: {{th.text}}">BASS SYNTH · HEAVY DUTY</span>
 </div>
 <div style="position: relative; display: flex; align-items: center; gap: 6px; margin-left: auto">
@@ -1692,7 +1692,7 @@ class Component extends DCLogic {
       ...(() => { const h = this.hist || { undo: [], redo: [] }, bs = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 84px; ', ln = (on) => 'display: flex; align-items: center; justify-content: center; height: 100%; min-height: 32px; border-radius: 2px; font-size: 14px; font-weight: 800; letter-spacing: .08em; ' + (on ? 'background: #2E2A20; color: #F2B200' : 'background: #23211C; color: #5A5548');
         return { undo: () => this.stepHist('undo', 'redo'), redo: () => this.stepHist('redo', 'undo'), noUndo: !h.undo.length, noRedo: !h.redo.length,
           undoStyle: bs + (h.undo.length ? 'cursor: pointer' : 'cursor: default'), redoStyle: bs + (h.redo.length ? 'cursor: pointer' : 'cursor: default'), undoLens: ln(h.undo.length), redoLens: ln(h.redo.length) }; })(),
-      presetExport: () => say('EXPORT ' + allP[st.preset].name.replace(/ /g, '_') + '.tofalos (MOCK-UP)'),
+      presetExport: () => say('EXPORT ' + allP[st.preset].name.replace(/ /g, '_') + '.fatbasstard (MOCK-UP)'),
       glow: (0.4 + 4 * this.val('scGlow') / 100).toFixed(2), inten: (this.val('scInt') / 100).toFixed(2),
       resetLens: lensCss(clip, 15), resetPeaks: () => { this.mt = null; this.setState({}); },
     };

@@ -316,8 +316,8 @@ void TofalosEditor::paint(juce::Graphics& g) {
     g.setFont(Fonts::get(17.f, Fonts::Heavy)); g.setColour(orange); g.drawText("T", logo, juce::Justification::centred);
     head.removeFromLeft(10);
     g.setFont(Fonts::get(17.f, Fonts::Heavy, 0.08f)); g.setColour(t.ink(orange));
-    g.drawText("TOFALOS", head, juce::Justification::centredLeft);
-    const float w = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "TOFALOS");
+    g.drawText("FAT BASSTARD", head, juce::Justification::centredLeft);
+    const float w = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "FAT BASSTARD");
     if (!L.sideHeader) {
         g.setFont(Fonts::get(10.f, Fonts::Heavy, 0.04f)); g.setColour(t.text);
         g.drawText("BASS SYNTH", (int)(head.getX() + w + 10), 11, 170, 22, juce::Justification::centredLeft);

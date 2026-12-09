@@ -1,4 +1,4 @@
-name: Build Tofalos VST3
+name: Build Fat Basstard VST3
 
 on:
   push:
@@ -44,10 +44,10 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: Tofalos-VST3-${{ runner.os }}
+          name: FatBasstard-VST3-${{ runner.os }}
           path: build/Tofalos_artefacts/Release/VST3/
 
       - uses: actions/upload-artifact@v5
         with:
-          name: TofalosRack-VST3-${{ runner.os }}
+          name: FatBasstardRack-VST3-${{ runner.os }}
           path: build/TofalosRack_artefacts/Release/VST3/

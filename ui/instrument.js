@@ -279,7 +279,7 @@
     tg.firstChild.appendChild(B('CLEAR TAGS', false, () => { S.tags = []; save(); ui.build(host, mode); }));
     for (const [g, vals] of TAGS) { const line = el('<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap"><span class="lbl" style="width:96px">' + g + '</span></div>'); tg.lastChild.appendChild(line);
       for (const t of vals) line.appendChild(B(t.toUpperCase(), S.tags.includes(t), () => { toggle(S.tags, t); save(); ui.build(host, mode); })); }
-    box.appendChild(el('<span class="note">Sounds are built on the Tofalos engine (one voice, sub + mid layer, effects), so STRINGS, CHOIR or GUITARS are synth versions of that sound, not recordings. Arpeggiator settings are set but the arpeggiator is not in the sound engine yet; AFTERTOUCH, MPE and MOD WHEEL are tags only.</span>'));
+    box.appendChild(el('<span class="note">Sounds are built on the Fat Basstard engine (one voice, sub + mid layer, effects), so STRINGS, CHOIR or GUITARS are synth versions of that sound, not recordings. Arpeggiator settings are set but the arpeggiator is not in the sound engine yet; AFTERTOUCH, MPE and MOD WHEEL are tags only.</span>'));
   };
   ui.refresh = () => { const h = document.querySelector('tf-ins'); if (h) ui.build(h, h.__mode); };
   function tick() { requestAnimationFrame(tick); const h = document.querySelector('tf-ins'); if (!h) return; const m = h.getAttribute('data-mode'); if (h.__mode !== m) ui.build(h, m); }

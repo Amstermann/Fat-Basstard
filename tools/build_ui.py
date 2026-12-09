@@ -115,7 +115,7 @@ page = f'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>{'Tofalos Rack' if RACK else 'Tofalos'}</title>
+<title>{'Fat Basstard Rack' if RACK else 'Fat Basstard'}</title>
 <style>
 {faces}html,body{{margin:0;background:#23221F;overflow-x:hidden;overflow-y:auto}}
 #dc-root{{transform-origin:0 0}}{RACK_CSS}

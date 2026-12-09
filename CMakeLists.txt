@@ -22,7 +22,7 @@ juce_add_plugin(Tofalos
     PLUGIN_MANUFACTURER_CODE Amst
     PLUGIN_CODE Tfls
     FORMATS VST3
-    PRODUCT_NAME "Tofalos"
+    PRODUCT_NAME "Fat Basstard"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -51,7 +51,7 @@ juce_add_plugin(TofalosRack
     PLUGIN_MANUFACTURER_CODE Amst
     PLUGIN_CODE Tflr
     FORMATS VST3
-    PRODUCT_NAME "Tofalos Rack"
+    PRODUCT_NAME "Fat Basstard Rack"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE

@@ -1,4 +1,6 @@
-# Tofalos
+# Fat Basstard (repo: DARK---TOFALOS)
+
+The plugins are named **Fat Basstard** and **Fat Basstard Rack**. Build targets, file names in this repo and the plugin IDs (Tfls / Tflr) keep the old Tofalos names, so DAW projects saved with Tofalos still load.
 
 Amstermann dark series, first audio plugin: a mono EDM bass synth (VST3, JUCE 8.0.4).
 
