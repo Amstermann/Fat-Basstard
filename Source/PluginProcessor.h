@@ -2,12 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "ParamTable.h"
+#include "../dsp/AudioAnalyser.h"
 
 class TofalosProcessor : public juce::AudioProcessor {
 public:
     TofalosProcessor();
 
-    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); fx.prepare((float)sampleRate); previewMidi.reset(sampleRate); }
+    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); fx.prepare((float)sampleRate); previewMidi.reset(sampleRate); analyser.prepare(sampleRate); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
@@ -41,6 +42,8 @@ public:
     // Effects chain order, as the UI's short keys (cr, ps, ... ott); saved with the session.
     void setFxOrder(const juce::StringArray& keys);
     juce::StringArray getFxOrder() const;
+    // Output analysis for the rack's VISUAL device (read by the editor timer).
+    tofalos::AudioAnalyser analyser;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();

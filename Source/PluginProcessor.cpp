@@ -82,6 +82,7 @@ void TofalosProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     }
     if (pos < buffer.getNumSamples()) engine.process(L + pos, R + pos, buffer.getNumSamples() - pos);
     fx.process(L, R, buffer.getNumSamples());   // effects rack, in the user's order
+    analyser.process(L, R, buffer.getNumSamples());   // display only (VISUAL device)
 }
 
 juce::AudioProcessorEditor* TofalosProcessor::createEditor() {

@@ -73,7 +73,8 @@ if RACK:
         '<sc-if value="{{m2.isIO}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 4px 4px">'
         '<sc-for list="{{m2.jacks}}" as="j"><div style="{{j.plate}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">'
         '<circle cx="12" cy="12" r="10" fill="#3A3833" stroke="{{j.ring}}" stroke-width="2.5"></circle><circle cx="12" cy="12" r="4.5" fill="#000"></circle></svg>'
-        '<span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #C9C2AE">{{j.lbl}}</span></div></sc-for></div></sc-if>\n<div style="{{m2.body}}">')
+        '<span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #C9C2AE">{{j.lbl}}</span></div></sc-for></div></sc-if>\n<div style="{{m2.body}}">'
+        '<sc-if value="{{m2.isVis}}" hint-placeholder-val="{{ false }}"><tf-vis data-mode="{{m2.visMode}}"></tf-vis></sc-if>')
     xy = re.search(r'(<sc-if value="\{\{m2\.full\}\}" hint-placeholder-val="\{\{ true \}\}">\n)(<button class="tf-btn" onClick="\{\{p\.cycX\}\}".*?</button>\n<button class="tf-btn" onClick="\{\{p\.cycY\}\}".*?</button>\n)', xdc)
     assert xy, 'rack patch target missing: X/Y assign buttons'
     xdc = xdc[:xy.start()] + xy.group(2) + xy.group(1) + xdc[xy.end():]
@@ -89,6 +90,7 @@ if RACK:
     script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { ctl, faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
     script = sub1(script, '\n  renderVals() {', '\n' + (ui / 'rack.js').read_text(encoding='utf-8') + '  renderVals() {')
 bridge = (ui / 'bridge.js').read_text(encoding='utf-8')
+visual = ('<script>' + (ui / 'visual.js').read_text(encoding='utf-8') + '</script>\n') if RACK else ''   # VISUAL device (rack only)
 if RACK: bridge = sub1(bridge, 'const BW = 3100;', 'const BW = %d;' % W)
 
 faces = ''.join(
@@ -118,7 +120,7 @@ page = f'''<!doctype html>
 <script>{(ui / 'dcmini.js').read_text(encoding='utf-8')}</script>
 <script>{script}</script>
 <script>{bridge}</script>
-</body>
+{visual}</body>
 </html>
 '''
 out = root / 'Resources' / ('ui-rack' if RACK else 'ui') / 'index.html'

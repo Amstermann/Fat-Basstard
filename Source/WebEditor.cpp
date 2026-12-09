@@ -78,7 +78,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
     if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
     const int w = juce::jmin(maxW, juce::roundToInt(designW * juce::jlimit(0.2f, 1.5f, proc.uiScale.load())));
     setSize(w, juce::jmin(maxH, juce::roundToInt(w / aspect)));
-    startTimerHz(20);
+    startTimerHz(30);
 }
 
 TofalosWebEditor::~TofalosWebEditor() { stopTimer(); }
@@ -139,4 +139,8 @@ void TofalosWebEditor::timerCallback() {
         }
     }
     if (any) web->emitEventIfBrowserIsVisible("params", juce::var(o.get()));
+    // live output analysis for the VISUAL device: 7 bands, RMS L/R, peak, width, correlation, zero crossings
+    juce::Array<juce::var> a;
+    for (const auto& x : proc.analyser.out) a.add(x.load(std::memory_order_relaxed));
+    web->emitEventIfBrowserIsVisible("audio", juce::var(a));
 }
