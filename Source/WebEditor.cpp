@@ -96,7 +96,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
             const auto what = args.isEmpty() ? juce::String("open") : args[0].toString();
             if (what == "close") visOut.reset();
             else {
-                if (visOut == nullptr) visOut = std::make_unique<VisualOutWindow>([sp = juce::Component::SafePointer<TofalosWebEditor>(this)] { if (sp != nullptr) sp->visOut.reset(); });
+                if (visOut == nullptr) { juce::Component::SafePointer<TofalosWebEditor> sp(this); visOut = std::make_unique<VisualOutWindow>([sp] { if (sp != nullptr) sp->visOut.reset(); }); }
                 visOut->toFront(true);
             }
             done({});
