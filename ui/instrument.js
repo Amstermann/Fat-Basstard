@@ -203,7 +203,7 @@
     const up = { v, amp, filt, toast: 'INSTRUMENT · ' + P.name };
     if (P.arpOn) { up.arpPat = c.state.arpPat.map(() => (R() < 0.75 ? 1 : 0)); up.arpAcc = c.state.arpAcc.map(() => (R() < 0.25 ? 1 : 0)); }
     if (P.fx === undefined && c.state.winOff && c.state.winOff.EFFECTS && FX.some((k) => P[k + 'On'])) up.winOff = { ...c.state.winOff, EFFECTS: false };
-    c.setState(up); clearTimeout(c.tt); c.tt = setTimeout(() => c.setState({ toast: '' }), 1800);
+    if (c.glideTo) c.glideTo(up); else c.setState(up); clearTimeout(c.tt); c.tt = setTimeout(() => c.setState({ toast: '' }), 1800);
   }
 
   // ---- state (UI only; the sound itself lives in the synth's parameters)

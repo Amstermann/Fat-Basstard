@@ -470,8 +470,8 @@
       const d2 = el('<div style="display:flex;gap:4px;align-items:center"></div>'); side.appendChild(d2);
       d2.appendChild(B(S.tl.auto ? 'AUTO ON' : 'AUTO OFF', S.tl.auto, () => { S.tl.auto = !S.tl.auto; save(); ui.build(host, mode); })); d2.appendChild(sel(Object.keys(DIVS), S.tl.every, (x) => (S.tl.every = x)));
       const kn = el('<div style="display:flex;gap:2px"></div>'); side.appendChild(kn);
-      knob(kn, 'FADE IN', () => S.tl.fin, (x) => (S.tl.fin = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
-      knob(kn, 'FADE OUT', () => S.tl.fout, (x) => (S.tl.fout = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
+      knob(kn, 'FADE IN', () => S.tl.fin, (x) => (S.tl.fin = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
+      knob(kn, 'FADE OUT', () => S.tl.fout, (x) => (S.tl.fout = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
       return; }
     // FULL
     const top = el('<div class="tabs"></div>'); box.appendChild(top);
@@ -577,8 +577,8 @@
       const c3 = el('<div class="col"><span class="lbl">CHANGE BY</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(c3); for (const n of ['FADE', 'MORPH', 'ZOOM', 'CUT', 'RANDOM']) c3.lastChild.appendChild(B(n, tl.mode === n, () => { tl.mode = n; rb(); }));
       const c4 = el('<div class="col"><span class="lbl">NEXT LOOK</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(c4); for (const n of ['NEXT', 'RANDOM', 'GENERATE']) c4.lastChild.appendChild(B(n, tl.order === n, () => { tl.order = n; rb(); }));
       const kn = el('<div style="display:flex;gap:2px"></div>'); r.appendChild(kn);
-      knob(kn, 'FADE IN', () => tl.fin, (x) => (tl.fin = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
-      knob(kn, 'FADE OUT', () => tl.fout, (x) => (tl.fout = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
+      knob(kn, 'FADE IN', () => tl.fin, (x) => (tl.fin = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
+      knob(kn, 'FADE OUT', () => tl.fout, (x) => (tl.fout = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
       knob(kn, 'PROBABILITY', () => tl.prob, (x) => (tl.prob = x), 0, 1, (x) => Math.round(x * 100) + ' %', 1);
       t.appendChild(el('<div class="note" style="margin-top:4px">FADE: the new look fades in over FADE IN while the old one keeps moving and fades out over FADE OUT (MORPH glides one look into the next over FADE IN). Changes follow the DAW: on its beat grid while it plays, else its tempo, else the detected BPM, else 120. For fast changes (1/16, 1/32, triplets) turn the fades down. NEXT LOOK = next preset, a random preset, or a newly generated look.</div>')); },
     PRESETS(t, host, mode) {

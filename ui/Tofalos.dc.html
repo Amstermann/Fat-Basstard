@@ -27,6 +27,12 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 </div>
 <div style="position: relative; display: flex; align-items: center; gap: 6px; margin-left: auto">
 <button class="tf-btn" onClick="{{rollAll}}" aria-label="Randomize all windows with the dice on (locked windows are skipped)" title="Randomize all unlocked windows" style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; margin-right: 14px"><span style="{{rLens}}"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="#F2B200"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg>RANDOM ALL</span></button>
+<div role="group" aria-label="RANDOM crossfade time" title="RANDOM crossfade: how long knobs glide to the new random values (instant .. 30 s)" style="display: flex; align-items: center; gap: 4px; margin: 0 14px 0 -8px">
+<span style="font-size: 12px; font-weight: 800; letter-spacing: .12em; color: {{th.dim}}; line-height: 1.05; text-align: right">X<br>FADE</span>
+<button class="tf-btn" onClick="{{rxfDown}}" aria-label="Shorter RANDOM crossfade" style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 30px"><span style="{{pLens}}">◂</span></button>
+<span style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 40px; box-sizing: border-box; min-width: 82px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; letter-spacing: .06em; color: #7CFF6B">{{rxfTxt}}</span>
+<button class="tf-btn" onClick="{{rxfUp}}" aria-label="Longer RANDOM crossfade" style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 30px"><span style="{{pLens}}">▸</span></button>
+</div>
 <span style="font-size: 14px; font-weight: 800; letter-spacing: .14em; color: {{th.dim}}; margin-right: 4px">PRESET</span>
 <button class="tf-btn" onClick="{{presetPrev}}" aria-label="Previous preset" style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 40px"><span style="{{pLens}}">◂</span></button>
 <button class="tf-btn" onClick="{{presetMenu}}" aria-expanded="{{menuOpen}}" aria-label="Preset menu" style="background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 300px"><span style="{{pNameLens}}">{{presetName}} ▾</span></button>
@@ -1106,6 +1112,8 @@ const LIB_KEY = 'tofalos.presets.v1';
 const RSEC = { 'OSC A': ['osc'], 'A / B MIX': ['mix'], 'OSC B': ['oscb'], NOISE: ['noise'], SUB: ['sub'], 'PITCH · GLIDE': ['pitch'], DRIVE: ['drive'], FILTER: ['filter'], ARPEGGIATOR: ['arp'], LFO: ['lfo'], EFFECTS: ['fx'], 'GRAPHIC EQ': ['geq'], OUTPUT: ['out', 'out2'], LEVELS: ['meter'], SCOPE: ['scope'], 'KEY · SCALE': ['keys'] };
 // never randomized: output safety (master, ceiling, trim, limiter) and the unused 3-band EQ
 const RSKIP = new Set(['master', 'ceiling', 'trim', 'limiter', 'eqLow', 'eqMid', 'eqHigh']);
+const RXF = [0, 50, 100, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000];   // RANDOM crossfade times (ms)
+const rxfTxt = (ms) => (!ms ? 'INSTANT' : ms < 1000 ? ms + ' ms' : ms / 1000 + ' s');
 const HIST = ['v', 'amp', 'filt', 'arpPat', 'arpAcc', 'fxOrder', 'xy', 'preset'];
 function presetV(set) {
   const v = {};
@@ -1172,7 +1180,26 @@ class Component extends DCLogic {
   setV(id, x) { this.setState({ v: { ...this.state.v, [id]: x } }); }
   roll(title) { if ((this.state.locks || {})[title]) return; this.setState(this.rollPatch(title, this.state.v)); }
   // master RANDOM: every window whose dice is on and that is not locked, as one undo step (all dice start off)
-  rollAll() { const on = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'].filter((t) => (this.state.dice || {})[t] && !(this.state.locks || {})[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.setState({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'TURN A WINDOW DICE ON FIRST' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
+  rollAll() { const on = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'].filter((t) => (this.state.dice || {})[t] && !(this.state.locks || {})[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.glideTo({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'TURN A WINDOW DICE ON FIRST' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
+  // RANDOM crossfade (XFADE, instant .. 30 s): knobs, faders and envelope times glide to the new values;
+  // switches and choices change at the start. One undo step; runs on a timer so it also works with animations stopped.
+  glideTo(p) {
+    const ms = RXF[this.state.rxf || 0] || 0; clearInterval(this.glideT); this.glideT = null;
+    if (!ms) { this.setState(p); return; }
+    const s0 = this.state, fromV = s0.v, toV = p.v || fromV, gl = [], v1 = { ...fromV }, env = {}, EK = ['dl', 'at', 'ho', 'de', 'su', 're', 'vel'];
+    for (const id in toV) if (toV[id] !== fromV[id]) { if (((this.gk || (this.gk = Object.fromEntries(DEFS.map((d) => [d[0], d[3]]))))[id] === 'f' || this.gk[id] === 'k') && typeof toV[id] === 'number' && typeof fromV[id] === 'number') gl.push(id); else v1[id] = toV[id]; }
+    const first = { ...p, v: v1 };
+    for (const e of ['amp', 'filt']) if (p[e]) { const a = s0[e], b = p[e], st = { ...b }; env[e] = []; for (const k of EK) if (typeof a[k] === 'number' && typeof b[k] === 'number' && a[k] !== b[k]) { st[k] = a[k]; env[e].push(k); } first[e] = st; }
+    this.setState(first);
+    const t0 = performance.now(), from = { v: fromV, amp: s0.amp, filt: s0.filt };
+    this.glideT = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / ms), q = k * k * (3 - 2 * k), st = this.state, u = { v: { ...st.v } };
+      for (const id of gl) u.v[id] = from.v[id] + (toV[id] - from.v[id]) * q;
+      for (const e in env) if (env[e].length) { u[e] = { ...st[e] }; for (const x of env[e]) u[e][x] = from[e][x] + (p[e][x] - from[e][x]) * q; }
+      this.noHist = true; this.setState(u); this.noHist = false;
+      if (k >= 1) { clearInterval(this.glideT); this.glideT = null; }
+    }, 33);
+  }
   rollPatch(title, base) {
     const R = Math.random, secs = RSEC[title] || [], v = { ...base }, up = {};
     const rnd = (d) => { const k = d[3]; return k === 'f' || k === 'k' ? R() : k === 'c' ? Math.floor(R() * d[9].length) : k === 'm' ? Math.floor(R() * (1 << d[9].length)) : R() < 0.5; };
@@ -1659,7 +1686,7 @@ class Component extends DCLogic {
       envPts: pts.map((p) => (+p[0]).toFixed(1) + ',' + p[1]).join(' '),
       lb: { dl: amp ? mid(0) : -50, at: mid(1), ho: amp ? mid(2) : -50, de: mid(3), su: mid(4), re: mid(5) },
       head: { x: hx.toFixed(1), y: Y(L.lvl), r: L.seg < 0 ? 0 : 11 }, d, moveEnv, faders, envKnobs, envSide, eknob, envMeter: meter(playing ? L.lvl * (amp ? 1 : 1) : 0, 12, false, 84, 12),
-      scopeGrid, trace, harm, harmSub, vec, hMeters, outFaders, outCtls, meterCtls, scopeCtls, mb, peakLeds, xf, xyPads, kb, arpSteps, geqCurve, geqFill, geqFaders, geqNodes, geqMove, geqBgDown, geqRead, geqQBand, th: THEMES[st.uiTheme || 'dark'], uiZoom: String(st.uiSize || 1), sizeNow: Math.round((st.uiSize || 1) * 100) + '%', setOpen: !!st.setOpen, setFlip: () => this.setState({ setOpen: !this.state.setOpen, menuOpen: false }), setCol: st.setOpen ? '#FFB43A' : '#F2B200', setRing: st.setOpen ? 'box-shadow: 0 0 0 2px #FFB43A66 inset' : '', rsz: this.resizers(), themeBtns: ['dark', 'light'].map((k) => ({ label: k.toUpperCase(), on: (st.uiTheme || 'dark') === k, lens: lensCss((st.uiTheme || 'dark') === k, 13), pick: () => this.setState({ uiTheme: k }) })), sizeBtns: [0.5, 0.75, 1, 1.25, 1.5].map((z) => ({ label: Math.round(z * 100) + '%', aria: 'Interface size ' + Math.round(z * 100) + ' percent', on: Math.abs((st.uiSize || 1) - z) < 0.005, lens: lensCss(Math.abs((st.uiSize || 1) - z) < 0.005, 13), pick: () => this.setState({ uiSize: z }) })), rollAll: () => this.rollAll(), rLens: lensCss(false, 16) + '; color: #F2B200; gap: 8px; padding: 0 12px', presetName, menuOpen: st.menuOpen, toast: st.toast, pLens: lensCss(false, 16) + '; color: #F2B200', pNameLens: lensCss(st.menuOpen, 16) + (st.menuOpen ? '' : '; color: #F2B200'),
+      scopeGrid, trace, harm, harmSub, vec, hMeters, outFaders, outCtls, meterCtls, scopeCtls, mb, peakLeds, xf, xyPads, kb, arpSteps, geqCurve, geqFill, geqFaders, geqNodes, geqMove, geqBgDown, geqRead, geqQBand, th: THEMES[st.uiTheme || 'dark'], uiZoom: String(st.uiSize || 1), sizeNow: Math.round((st.uiSize || 1) * 100) + '%', setOpen: !!st.setOpen, setFlip: () => this.setState({ setOpen: !this.state.setOpen, menuOpen: false }), setCol: st.setOpen ? '#FFB43A' : '#F2B200', setRing: st.setOpen ? 'box-shadow: 0 0 0 2px #FFB43A66 inset' : '', rsz: this.resizers(), themeBtns: ['dark', 'light'].map((k) => ({ label: k.toUpperCase(), on: (st.uiTheme || 'dark') === k, lens: lensCss((st.uiTheme || 'dark') === k, 13), pick: () => this.setState({ uiTheme: k }) })), sizeBtns: [0.5, 0.75, 1, 1.25, 1.5].map((z) => ({ label: Math.round(z * 100) + '%', aria: 'Interface size ' + Math.round(z * 100) + ' percent', on: Math.abs((st.uiSize || 1) - z) < 0.005, lens: lensCss(Math.abs((st.uiSize || 1) - z) < 0.005, 13), pick: () => this.setState({ uiSize: z }) })), rollAll: () => this.rollAll(), rxfTxt: rxfTxt(RXF[st.rxf || 0]), rxfDown: () => this.setState({ rxf: Math.max(0, (st.rxf || 0) - 1) }), rxfUp: () => this.setState({ rxf: Math.min(RXF.length - 1, (st.rxf || 0) + 1) }), rLens: lensCss(false, 16) + '; color: #F2B200; gap: 8px; padding: 0 12px', presetName, menuOpen: st.menuOpen, toast: st.toast, pLens: lensCss(false, 16) + '; color: #F2B200', pNameLens: lensCss(st.menuOpen, 16) + (st.menuOpen ? '' : '; color: #F2B200'),
       presetPrev: () => load(st.preset - 1), presetNext: () => load(st.preset + 1), presetMenu: () => self.setState({ menuOpen: !self.state.menuOpen, saveOpen: false }), ...pb, ...sv,
       presetSave: () => { const c0 = allP[st.preset]; self.setState({ saveOpen: !self.state.saveOpen, menuOpen: false, saveName: c0.bank ? c0.name : '', saveBank: c0.bank || self.state.saveBank, saveCat: c0.cat }); setTimeout(() => { const el = document.querySelector('[data-save-name]'); if (el) { el.value = self.state.saveName; el.focus(); el.select(); } }, 30); },
       ...(() => { const h = this.hist || { undo: [], redo: [] }, bs = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; padding: 2px; min-height: 40px; min-width: 84px; ', ln = (on) => 'display: flex; align-items: center; justify-content: center; height: 100%; min-height: 32px; border-radius: 2px; font-size: 14px; font-weight: 800; letter-spacing: .08em; ' + (on ? 'background: #2E2A20; color: #F2B200' : 'background: #23211C; color: #5A5548');
