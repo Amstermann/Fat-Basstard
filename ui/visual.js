@@ -732,16 +732,16 @@
   .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
   .sec{font-size:12px;font-weight:800;letter-spacing:.12em;border-bottom:2px solid #1C1B19;padding-bottom:2px;margin-bottom:4px}
   .grp{border:2px solid #1C1B19;border-radius:4px;padding:4px 6px 6px;background:rgba(255,236,160,.14)}
-  .dk{background:#1C1B19;border:2px solid #000;border-radius:4px;padding:5px;color:#C9C2AE}
+  .dk{background:#1C1B19;border:2px solid #000;border-radius:4px;padding:5px;color:#C9C2AE}.dk:has(table){overflow-x:auto}table.mm td,table.mm th{padding:1px 2px;font-size:11px}table.mm .num{min-width:30px}table.mm select{font-size:11px;padding:0}
   .k{display:flex;flex-direction:column;align-items:center;gap:1px;width:58px;user-select:none}.k svg{width:40px;height:40px;cursor:ns-resize;touch-action:none}
   .k b{font-size:10.5px;font-weight:800;letter-spacing:.03em;text-align:center;line-height:1}.k i{font-style:normal;background:#1C1B19;color:#F2B200;font-weight:700;font-size:10.5px;padding:0 4px;border-radius:2px;min-width:44px;text-align:center}
   .kr{display:flex;flex-wrap:wrap;gap:6px 2px}
-  table{border-collapse:collapse;font-size:12px;font-weight:700;width:100%}td,th{border:1px solid #34322C;padding:1px 4px;text-align:center;white-space:nowrap}th{color:#F2B200;font-weight:800;letter-spacing:.05em;background:#151412}
+  table{border-collapse:collapse;font-size:12px;font-weight:700;width:100%}td,th{border:1px solid #34322C;padding:1px 3px;text-align:center;white-space:nowrap}th{color:#F2B200;font-weight:800;letter-spacing:.05em;background:#151412}
   select{font-family:inherit;font-weight:800;font-size:12px;background:#2E2A20;color:#F2B200;border:1px solid #000;border-radius:2px;padding:1px 2px}
   .num{display:inline-block;min-width:38px;color:#F2B200;cursor:ns-resize;user-select:none;touch-action:none}
   .chk{cursor:pointer;color:#F2B200;font-weight:800}
   textarea{width:100%;height:150px;background:#0B140B;color:#7CFF6B;border:2px solid #000;border-radius:4px;font:12px Consolas,monospace;padding:6px;resize:vertical}
-  .tabs{display:flex;gap:4px;align-items:center;background:#1C1B19;border:2px solid #000;border-radius:4px;padding:4px}
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:#1C1B19;border:2px solid #000;border-radius:4px;padding:4px}
   .feat{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}.feat div{background:#1C1B19;border-radius:2px;padding:1px 4px;color:#9A937F;font-size:11px;font-weight:800;display:flex;justify-content:space-between}.feat div b{color:#7CFF6B}
   .note{font-size:11.5px;font-weight:700;line-height:1.25}`;
   const KN = (p, a) => '<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="52" fill="#1C1B19"/><circle cx="70" cy="70" r="47" fill="none" stroke="#2E2C29" stroke-width="8" stroke-dasharray="2 3"/><g data-rot transform="rotate(' + (-135 + 270 * p) + ' 70 70)"><line x1="70" y1="21" x2="70" y2="32" stroke="#F3EFE4" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="70" r="31" fill="' + (a || '#F2B200') + '" stroke="#1C1B19" stroke-width="2"/><line x1="70" y1="43" x2="70" y2="64" stroke="#1C1B19" stroke-width="5" stroke-linecap="round"/></g></svg>';
@@ -831,7 +831,8 @@
   ui.build = function (host, mode) {
     host.__mode = mode; const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     root.innerHTML = '<style>' + CSS + '</style>'; const box = el('<div class="col"></div>'); root.appendChild(box); ui.mode = mode; ui.box = box;
-    if (mode === 'graph') { box.appendChild(el('<div class="dk" style="padding:0;background:#0B140B"><svg class="route" viewBox="0 0 1000 300" width="100%" height="300"></svg></div>')); ui.graph(root); return; }
+    // GRAPH = only the video output, in the rack's display column (the routing graph is the ROUTING tab in FULL)
+    if (mode === 'graph') { box.appendChild(el('<div class="scrw" style="width:300px;height:169px;align-self:center"><canvas class="scr"></canvas></div>')); return; }
     const scrH = mode === 'compact' ? 300 : 310;
     if (mode === 'compact') {
       const r = el('<div class="row" style="align-items:center"></div>'); box.appendChild(r);
@@ -856,13 +857,13 @@
       rhythmWin(box, host, mode); return; }
     // FULL
     const top = el('<div class="tabs"></div>'); box.appendChild(top);
-    for (const t of ['AUDIO', 'VISUALS', 'MODULATION', 'EQUATIONS', 'TIMELINE', 'PRESETS']) top.appendChild(B(t, S.tab === t, () => { S.tab = t; save(); ui.build(host, mode); }));
+    for (const t of ['AUDIO', 'VISUALS', 'MODULATION', 'EQUATIONS', 'TIMELINE', 'PRESETS', 'ROUTING']) top.appendChild(B(t, S.tab === t, () => { S.tab = t; save(); ui.build(host, mode); }));
     top.appendChild(el('<span style="flex:1"></span>')); xfBox(top);
     top.appendChild(B('▶ PLAY', playing, () => { playing = true; ui.build(host, mode); })); top.appendChild(B('■ STOP', !playing, () => { playing = false; ui.build(host, mode); }));
     top.appendChild(B('⚄ RANDOM', false, randomNow));
-    const r1 = el('<div class="row"></div>'); box.appendChild(r1);
-    const left = el('<div class="col" style="width:520px;flex:none"></div>'); r1.appendChild(left);
-    left.appendChild(el('<div class="scrw" style="height:' + Math.round(516 / (ASP[S.out.aspect] || 16 / 9)) + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span><span class="camerr"></span></div>'));
+    const r1 = el('<div class="row" style="flex-wrap:wrap"></div>'); box.appendChild(r1);
+    const left = el('<div class="col" style="width:420px;flex:none"></div>'); r1.appendChild(left);
+    left.appendChild(el('<div class="scrw" style="height:' + Math.round(416 / (ASP[S.out.aspect] || 16 / 9)) + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span><span class="camerr"></span></div>'));
     left.appendChild(el('<span class="stat" style="color:#1C1B19;font-weight:800;font-size:12px;letter-spacing:.08em"></span>'));
     const ob = el('<div style="display:flex;gap:4px;flex-wrap:wrap"></div>'); left.appendChild(ob);
     ob.appendChild(B('▣ WINDOW', !fsEl, () => ui.fs(false))); ob.appendChild(B('⛶ FULL SCREEN', !!fsEl, () => ui.fs(true)));
@@ -870,7 +871,7 @@
     for (const q of Object.keys(RES)) ob.appendChild(B(q, S.out.q === q, () => { S.out.q = q; save(); ui.build(host, mode); }));
     for (const f of [30, 60]) ob.appendChild(B(f + ' FPS', S.out.fps === f, () => { S.out.fps = f; save(); ui.build(host, mode); }));
     // right: live analysis
-    const an = el('<div class="grp" style="flex:1"><div class="sec" style="display:flex;align-items:center;gap:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">AUDIO ANALYSIS · 7 BANDS · LIVE FROM THE OUTPUT</span></div><div class="dk" style="padding:3px"><svg class="bars" viewBox="0 0 434 90" width="100%" height="90"></svg></div><div class="feat" style="margin-top:4px"></div><div class="bk" style="display:flex;align-items:flex-end;gap:2px;margin-top:5px"></div></div>'); r1.appendChild(an);
+    const an = el('<div class="grp" style="flex:1 1 330px;min-width:0"><div class="sec" style="display:flex;align-items:center;gap:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">AUDIO ANALYSIS · 7 BANDS · LIVE</span></div><div class="dk" style="padding:3px"><svg class="bars" viewBox="0 0 434 90" width="100%" height="90"></svg></div><div class="feat" style="margin-top:4px"></div><div class="bk" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px;margin-top:5px"></div></div>'); r1.appendChild(an);
     { const hd = an.querySelector('.sec'), lk = !!S.anLock, dn = !!S.anDice, lc = lk ? '#FFB43A' : '#7A7464', dc = lk ? '#4A453A' : dn ? '#F2B200' : '#6A6352';
       const IB = 'background:#1C1B19;border:2px solid #000;border-radius:3px;width:22px;min-width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;flex:0 0 22px;min-height:0;box-sizing:border-box;';
       const lb = document.createElement('button'); lb.setAttribute('style', IB + 'cursor:pointer' + (lk ? ';box-shadow:0 0 0 2px #FFB43A66 inset' : '')); lb.title = lb.ariaLabel = (lk ? 'Unlock' : 'Lock') + ' AUDIO ANALYSIS (locked = never randomized)'; lb.setAttribute('aria-pressed', lk);
@@ -894,6 +895,8 @@
     const tab = el('<div class="grp"></div>'); box.appendChild(tab); ui.tabs[S.tab](tab, host, mode);
   };
   ui.tabs = {
+    ROUTING(t) { t.innerHTML = '<div class="sec">ROUTING · I/O IN → ANALYSIS → MOD MATRIX → ENGINES → LAYERS → SCREEN (links light up with activity)</div>';
+      t.appendChild(el('<div class="dk" style="padding:0;background:#0B140B"><svg class="route" viewBox="0 0 1000 300" width="100%" height="300"></svg></div>')); },
     AUDIO(t) { t.innerHTML = '<div class="sec">AUDIO · EVERY BAND (click a bar above to edit it with the knobs; drag a number, double-click resets)</div>';
       const tb = el('<div class="dk" style="padding:3px"><table><tr><th>BAND</th><th>CENTRE</th><th>SENS</th><th>SMOOTH</th><th>THRESH</th><th>ATTACK</th><th>RELEASE</th><th>GAIN</th><th>LEVEL</th></tr></table></div>'); t.appendChild(tb);
       const T = tb.querySelector('table');
@@ -932,7 +935,7 @@
       layers(); },
     MODULATION(t, host, mode) { const c = S.cur;
       t.innerHTML = '<div class="sec">MODULATION MATRIX · ANY AUDIO SOURCE → ANY VISUAL PARAMETER (drag numbers, double-click resets)</div>';
-      const tb = el('<div class="dk" style="padding:3px"><table><tr>' + ['#', 'ON', 'SOURCE', 'DESTINATION', 'AMOUNT', 'MIN', 'MAX', 'CURVE', 'ATTACK', 'RELEASE', 'SMOOTH', 'THRESH', 'INV', 'RAND', 'RATE', 'NOW', ''].map((h) => '<th>' + h + '</th>').join('') + '</tr></table></div>');
+      const tb = el('<div class="dk" style="padding:3px"><table class="mm"><tr>' + ['#', 'ON', 'SOURCE', 'DESTINATION', 'AMOUNT', 'MIN', 'MAX', 'CURVE', 'ATTACK', 'RELEASE', 'SMOOTH', 'THRESH', 'INV', 'RAND', 'RATE', 'NOW', ''].map((h) => '<th>' + h + '</th>').join('') + '</tr></table></div>');
       t.appendChild(tb); const T = tb.querySelector('table');
       c.mods.forEach((m, i) => { const tr = document.createElement('tr'); T.appendChild(tr); const td = (x) => { const d = document.createElement('td'); if (typeof x === 'string') d.innerHTML = x; else d.appendChild(x); tr.appendChild(d); };
         const nm = (k, lo, hi, f, rs) => { const s = el('<span class="num"></span>'), u = () => (s.textContent = f(m[k])); drag(s, () => m[k], (x) => (m[k] = x), lo, hi, u); s.__reset = () => (m[k] = rs); u(); td(s); };
@@ -1012,7 +1015,7 @@
     root.querySelectorAll('[data-mo]').forEach((e) => { const s = modState[+e.getAttribute('data-mo')]; e.style.width = Math.round(Math.abs((s && s.out) || 0) * 50) + 'px'; });
     if (ui.eqSt) ui.eqSt.textContent = eqErr ? '✕ ' + eqErr : eqProg.length ? '✓ ' + eqProg.length + ' line' + (eqProg.length > 1 ? 's' : '') + ' running' : 'no equations';
     if (ui.knobs && S.tab === 'VISUALS') for (const k of ui.knobs) k.__upd();
-    if (ui.mode === 'graph') ui.graph(root);
+    ui.graph(root);
   };
   // routing graph: I/O inputs -> analysis -> matrix -> engines -> layers -> output, links light with activity
   ui.graph = function (root) {

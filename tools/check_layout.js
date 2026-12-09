@@ -41,6 +41,22 @@ function scan() {
     for (let j = i + 1; j < texts.length; j++) { const b = texts[j]; if (hit(a, b, 2) && !inside(a.e, b.e) && !inside(b.e, a.e) && fixed(a.e) === fixed(b.e)) out.push('TEXT OVERLAPS TEXT ' + label(a.e) + ' / ' + label(b.e)); }
     for (const c of ctl) if (hit(a, c, 2) && !inside(a.e, c.e) && layer(a.e) === layer(c.e)) out.push('TEXT UNDER CONTROL ' + label(a.e) + ' / ' + label(c.e));
   }
+  // boxes (frames, displays, canvases, buttons) must sit inside the frame they are drawn on
+  const paint = (e) => { if (e.tagName === 'CANVAS' || e.tagName === 'IMG' || (e.tagName === 'svg' && !(e.parentElement && e.parentElement.closest('svg')))) return true;
+    if (e.closest && e.closest('svg') && e.tagName !== 'svg') return false; const cs = getComputedStyle(e);
+    return (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderLeftWidth) > 0; };
+  const where = (e) => { let d = ''; for (let x = e, i = 0; x && i < 14; x = up(x), i++) if (x.dataset && x.dataset.rk) { d = x.dataset.rk; break; } return (d ? d + ' › ' : '') + e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '') + ((e.textContent || '').trim() ? ' "' + e.textContent.trim().replace(/\s+/g, ' ').slice(0, 24) + '"' : ''); };
+  const seen = new Set();
+  for (const e of els) {
+    if (!paint(e) || !vis(e)) continue; const r = e.getBoundingClientRect(); if (r.width < 3 || r.height < 3) continue;
+    if (fixed(e)) continue;                                                       // pop-ups / overlays float on purpose
+    let f = up(e), scroll = false; while (f && f.nodeType === 1 && !paint(f)) { const cs = getComputedStyle(f); if (/(auto|scroll)/.test(cs.overflowX + cs.overflowY)) scroll = true; f = up(f); }
+    if (!f || f.nodeType !== 1 || scroll || f === document.documentElement || f === document.body) continue;
+    const b = f.getBoundingClientRect(), m = 2;
+    if (r.left < b.left - m || r.right > b.right + m || r.top < b.top - m || r.bottom > b.bottom + m) {
+      const k = where(e); if (seen.has(k)) continue; seen.add(k);
+      out.push('STICKS OUT OF ITS FRAME ' + k + ' by ' + Math.round(Math.max(b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom)) + 'px (frame ' + where(f) + ')'); }
+  }
   return [...new Set(out)];
 }
 
@@ -51,10 +67,12 @@ function scan() {
     console.log((probs.length ? '✗ ' : '✓ ') + name + (probs.length ? ' (' + probs.length + ')' : '')); for (const p of probs) console.log('    ' + p);
     if (shotsDir && probs.length) await page.screenshot({ path: path.join(shotsDir, name.replace(/[^a-z0-9]+/gi, '_') + '.png'), fullPage: true }); };
   // window widths / interface sizes as used in the DAW (wide plugin fills a 1366 or 1920 screen; rack at 70 % and 100 %)
-  for (const [pg, w, z] of [['ui', 1366, 0.44], ['ui', 1920, 0.62], ['ui-rack', 1366, 0.7], ['ui-rack', 1950, 1]]) {
+  for (let [pg, w, z] of [['ui', 1366, 0.44], ['ui', 1920, 0.62], ['ui-rack', 1366, 0.7], ['ui-rack', 1950, 1]]) {   // rack width follows its panels (window.__tfBW)
+    if (process.env.ONLY && !pg.endsWith(process.env.ONLY)) continue;
     const page = await b.newPage({ viewport: { width: w, height: 1000 } });
     page.on('pageerror', (e) => { total++; console.log('✗ page error ' + e.message); });
     await page.goto('file://' + path.join(ROOT, 'Resources', pg, 'index.html')); await page.waitForTimeout(1200);
+    if (pg === 'ui') z = w / await page.evaluate(() => document.querySelector('#dc-root').firstElementChild.offsetWidth);   // wide: fills the screen width
     await page.evaluate((z) => __dc.setState({ uiSize: z }), z); const tag = ' @' + w + 'px ' + Math.round(z * 100) + '%';
     await run(page, (pg === 'ui' ? 'wide' : 'rack') + ' · settings open' + tag, () => __dc.setState({ setOpen: true, menuOpen: false }));
     await run(page, (pg === 'ui' ? 'wide' : 'rack') + ' · preset menu open' + tag, () => __dc.setState({ setOpen: false, menuOpen: true }));
@@ -64,8 +82,10 @@ function scan() {
       await run(page, 'wide · basic views' + tag, (ks) => __dc.setState(Object.fromEntries(ks.map((k) => [k, false]))), keys);
       await run(page, 'wide · full views' + tag, (ks) => __dc.setState(Object.fromEntries(ks.map((k) => [k, true]))), keys);
     } else {
-      for (const v of ['compact', 'full', 'graph']) await run(page, 'rack · all ' + v + tag, (v) => __dc.setAllViews(v), v);
-      for (const t of ['AUDIO', 'VISUALS', 'MODULATION', 'EQUATIONS', 'TIMELINE', 'PRESETS'])
+      for (const v of ['compact', 'full', 'graph']) await run(page, 'rack · all ' + v + tag, (v) => { __dc.setState({ rackMon: true, rackIO: true }); __dc.setAllViews(v); }, v);
+      for (const v of ['compact', 'full', 'graph']) await run(page, 'rack · side panels closed · ' + v + tag, (v) => { __dc.setState({ rackMon: false, rackIO: false }); __dc.setAllViews(v); }, v);
+      await page.evaluate(() => __dc.setState({ rackMon: true, rackIO: true }));
+      for (const t of ['AUDIO', 'VISUALS', 'MODULATION', 'EQUATIONS', 'TIMELINE', 'PRESETS', 'ROUTING'])
         await run(page, 'rack · VISUAL full · ' + t + tag, (t) => { window.TofalosVisual.S.tab = t; __dc.setAllViews('graph'); __dc.setRackView({ title: 'VISUAL' }, 'full'); }, t);
     }
     await page.close();

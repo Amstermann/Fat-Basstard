@@ -245,16 +245,22 @@
     host.__mode = mode; const root = host.shadowRoot || host.attachShadow({ mode: 'open' }); root.innerHTML = '<style>' + CSS + '</style>';
     const box = el('<div class="col"></div>'); root.appendChild(box);
     const sel = (c) => S.cats.includes(c);
-    if (mode === 'graph') { box.appendChild(el(readout())); return; }
+    if (mode === 'graph') { const rd = el(readout()); rd.style.width = '300px'; rd.style.alignSelf = 'center'; box.appendChild(rd); return; }
     if (mode === 'compact') {
-      const r = el('<div class="row"></div>'); box.appendChild(r);
-      const g = el('<div class="grid" style="flex:1;grid-template-columns:repeat(6,1fr)"></div>'); r.appendChild(g);
-      for (const [c] of CATS) g.appendChild(B(SHORT[c] || c, sel(c), () => { toggle(S.cats, c); save(); ui.build(host, mode); }));
-      g.appendChild(B('ALL / NONE', false, () => { S.cats = S.cats.length ? [] : CATS.map((x) => x[0]).filter((x) => x !== 'TEMPLATES & INIT'); save(); ui.build(host, mode); }));
-      const side = el('<div class="col" style="width:250px"></div>'); r.appendChild(side);
-      side.appendChild(B('⚄ RANDOM', false, () => random(), 'big'));
-      side.appendChild(el(readout()));
-      side.appendChild(el('<span class="note">' + (S.cats.length ? S.cats.length + ' categor' + (S.cats.length > 1 ? 'ies' : 'y') + ' on' : 'no category on: RANDOM picks from all') + (S.tags.length ? ' · tags: ' + S.tags.join(', ') : '') + '</span>'));
+      // COMPACT (Geo): the 22 category switches sit behind one CATEGORIES ▾ button (a pop-up), the display is narrow
+      const r = el('<div class="row" style="align-items:center;justify-content:center;position:relative"></div>'); box.appendChild(r);
+      const n = S.cats.length, cb = B('CATEGORIES ' + (ui.pop ? '▴' : '▾') + ' · ' + (n ? n + ' ON' : 'ALL'), !!ui.pop, () => { ui.pop = !ui.pop; ui.build(host, mode); }, 'big');
+      cb.title = cb.ariaLabel = 'Choose the categories RANDOM picks from'; r.appendChild(cb);
+      r.appendChild(B('⚄ RANDOM', false, () => random(), 'big'));
+      const rd = el(readout()); rd.style.width = '300px'; rd.style.flex = 'none'; r.appendChild(rd);
+      r.appendChild(el('<span class="note" style="width:120px;flex:none">' + (n ? n + ' categor' + (n > 1 ? 'ies' : 'y') + ' on' : 'no category on: RANDOM picks from all') + (S.tags.length ? ' · tags: ' + S.tags.join(', ') : '') + '</span>'));
+      if (ui.pop) {
+        const pop = el('<div class="grp" style="position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:30;background:#F2B200;box-shadow:0 8px 22px rgba(0,0,0,.65)"><div class="sec" style="display:flex;align-items:center;gap:6px"><span style="flex:1">CATEGORIES · click = use for RANDOM (none on = all)</span></div></div>'); r.appendChild(pop);
+        pop.firstChild.appendChild(B('ALL / NONE', false, () => { S.cats = S.cats.length ? [] : CATS.map((x) => x[0]).filter((x) => x !== 'TEMPLATES & INIT'); save(); ui.build(host, mode); }));
+        pop.firstChild.appendChild(B('✕ CLOSE', false, () => { ui.pop = false; ui.build(host, mode); }));
+        const g = el('<div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>'); pop.appendChild(g);
+        for (const [c] of CATS) g.appendChild(B(SHORT[c] || c, sel(c), () => { toggle(S.cats, c); save(); ui.build(host, mode); }));
+      }
       return; }
     // FULL: category column | subcategories of the focused category | traits, tags, history
     const r = el('<div class="row"></div>'); box.appendChild(r);
@@ -264,13 +270,13 @@
       const nm = B(SHORT[c] || c, false, () => { S.focus = c; save(); ui.build(host, mode); }, S.focus === c ? 'foc' : ''); nm.style.flex = '1'; nm.firstChild.style.justifyContent = 'flex-start'; line.appendChild(nm); colC.appendChild(line); }
     const mid = el('<div class="col" style="flex:1;min-width:0"></div>'); r.appendChild(mid);
     const cat = CATS.find((c) => c[0] === S.focus) || CATS[0], subs = S.subs[cat[0]] || (S.subs[cat[0]] = []);
-    const head = el('<div style="display:flex;gap:6px;align-items:center"><span class="sec" style="flex:1;margin:0">' + cat[0] + ' · ' + cat[1].length + ' SUBCATEGORIES · click = use for RANDOM · double-click = make it now</span></div>'); mid.appendChild(head);
+    const head = el('<div style="display:flex;gap:6px;align-items:center"><span class="sec" style="flex:1;min-width:0;margin:0">' + cat[0] + ' · ' + cat[1].length + ' SUBCATEGORIES<br><span style="font-weight:700;letter-spacing:.04em">click = use for RANDOM · double-click = make it now</span></span></div>'); mid.appendChild(head);
     head.appendChild(B(sel(cat[0]) ? '● CATEGORY ON' : '○ CATEGORY OFF', sel(cat[0]), () => { toggle(S.cats, cat[0]); save(); ui.build(host, mode); }));
     head.appendChild(B('CLEAR', false, () => { S.subs[cat[0]] = []; save(); ui.build(host, mode); }));
-    const sg = el('<div class="grid" style="grid-template-columns:repeat(4,1fr)"></div>'); mid.appendChild(sg);
+    const sg = el('<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>'); mid.appendChild(sg);
     for (const s of cat[1]) { const b = B(s, subs.includes(s), () => { toggle(subs, s); if (subs.length && !sel(cat[0])) S.cats.push(cat[0]); save(); ui.build(host, mode); }); b.ondblclick = () => random(cat[0], s); sg.appendChild(b); }
     const tr = el('<div class="grp" style="margin-top:4px"><div class="sec">THE SOUND OF ' + cat[0] + '</div><div class="note"><b>1 TONE</b> ' + cat[2][0] + '<br><b>2 TIME</b> ' + cat[2][1] + '<br><b>3 PLAYING</b> ' + cat[2][2] + '</div></div>'); mid.appendChild(tr);
-    const right = el('<div class="col" style="width:250px;flex:none"></div>'); r.appendChild(right);
+    const right = el('<div class="col" style="width:210px;flex:none"></div>'); r.appendChild(right);
     right.appendChild(B('⚄ RANDOM', false, () => random(), 'big')); right.appendChild(el(readout()));
     right.appendChild(el('<span class="note">' + (S.cats.length ? 'From: ' + S.cats.map((c) => SHORT[c] || c).join(', ') : 'No category on: from all') + '</span>'));
     const h = el('<div class="col" style="gap:3px"><span class="lbl">LAST SOUNDS · click = back to it</span></div>'); right.appendChild(h);

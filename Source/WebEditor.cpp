@@ -75,8 +75,9 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
                 // when the content is taller, the page scrolls inside the window
                 const auto wa = workArea();
                 const int w = juce::jlimit(600, juce::jmax(600, wa.getWidth()), (int)args[0]);
-                const int h = juce::jlimit(200, juce::jmax(200, juce::jmin(TOFALOS_MAX_H, wa.getHeight())), (int)args[1]);
-                setResizeLimits(600, 200, juce::jmax(600, wa.getWidth()), juce::jmax(200, juce::jmin(TOFALOS_MAX_H, wa.getHeight())));
+                const int mh = juce::jmax(200, juce::jmin(TOFALOS_MAX_H, maxHeightHere()));
+                const int h = juce::jlimit(200, mh, (int)args[1]);
+                setResizeLimits(600, 200, juce::jmax(600, wa.getWidth()), mh);
                 proc.uiScale = (float)w / designW;
                 aspect = (double)w / h;
                 sizingFromPage = true;
@@ -127,6 +128,29 @@ juce::Rectangle<int> TofalosWebEditor::workArea() const {
     return d->userArea.withTrimmedTop(48);
 }
 
+// the window's bottom edge must stay above the taskbar: measured from where the editor actually is on screen
+// (the host puts its own title bar above it), not just the work area's height
+int TofalosWebEditor::maxHeightHere() const {
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    if (isShowing()) if (const auto* d = displays.getDisplayForRect(getScreenBounds()))
+        return juce::jmax(200, d->userArea.getBottom() - getScreenY() - 4);
+    return workArea().getHeight();
+}
+
+// if the host opened (or the user moved) the window so it runs under the taskbar, shrink it; the page scrolls
+void TofalosWebEditor::keepAboveTaskbar() {
+    if (!isShowing()) return;
+    const int mh = juce::jmin(TOFALOS_MAX_H, maxHeightHere());
+    if (getHeight() <= mh) return;
+    const int w = getWidth(), h = juce::jmax(200, mh);
+    aspect = (double)w / h;
+    sizingFromPage = true;
+    setResizeLimits(600, 200, juce::jmax(600, workArea().getWidth()), h);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
+    setSize(w, h);
+    sizingFromPage = false;
+}
+
 void TofalosWebEditor::resized() {
     if (web) web->setBounds(getLocalBounds());
     if (!sizingFromPage && web && pageReady) {
@@ -164,6 +188,7 @@ void TofalosWebEditor::setParams(const juce::var& list) {
 
 // Automation, presets and host changes reach the page here.
 void TofalosWebEditor::timerCallback() {
+    if (++clampTick >= 15) { clampTick = 0; keepAboveTaskbar(); }   // twice a second
     if (!pageReady || !web) return;
     juce::DynamicObject::Ptr o = new juce::DynamicObject(); bool any = false;
     for (const auto& d : tofalos::paramTable()) {

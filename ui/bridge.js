@@ -34,10 +34,19 @@
     return out;
   }
   // the plugin window is as tall as the content (it changes when windows switch between BASIC and FULL)
-  let lastSize = '';
+  let lastSize = '', autoZ = null, wantZ = 1;
   function fitWindow(c) {
     const root = document.querySelector('#dc-root > div'); if (!root) return;
-    const z = c.state.uiSize || 1, h = Math.ceil(root.getBoundingClientRect().height / (parseFloat(root.style.zoom) || 1));
+    let z = c.state.uiSize || 1;
+    // Geo (option C): the window is never wider than the screen. It shrinks to the screen width (never below 70 %),
+    // (the wide 3100 px window may go down to 40 %, or it would not fit at all), and when it is still taller than the space above the taskbar the plugin caps its height and the page scrolls.
+    if (J) {
+      if (autoZ === null || Math.abs(z - autoZ) > 0.004) wantZ = z;   // a size the person (or the host) chose
+      const sw = (window.screen && window.screen.availWidth) || 0;
+      if (sw > 300) { const nz = Math.min(wantZ, Math.max(BW > 2500 ? 0.4 : 0.7, Math.floor((sw - 24) / BW * 100) / 100));
+        autoZ = nz; if (Math.abs(nz - z) > 0.004) { c.setState({ uiSize: nz }); return; } }
+    }
+    const h = Math.ceil(root.getBoundingClientRect().height / (parseFloat(root.style.zoom) || 1));
     const w = Math.round(BW * z), hz = Math.round(h * z), key = w + 'x' + hz;
     if (h > 0 && key !== lastSize) { lastSize = key; lastZoom = z; call('setSize', w, hz); }
   }

@@ -6,7 +6,7 @@ import base64, pathlib, re, sys
 # python tools/build_ui.py         -> Resources/ui/index.html       (Tofalos, the wide VST window)
 # python tools/build_ui.py rack    -> Resources/ui-rack/index.html  (Tofalos Rack: folding rack devices, monitor panel)
 RACK = len(sys.argv) > 1 and sys.argv[1] == 'rack'
-W = 1950 if RACK else 3100
+W = 1950 if RACK else int(__import__('os').environ.get('WIDE_W', 3100))
 
 root = pathlib.Path(__file__).resolve().parent.parent
 ui = root / 'ui'
@@ -22,16 +22,21 @@ def sub1(text, old, new):
     assert text.count(old) >= 1, 'rack patch target missing: ' + old[:60]
     return text.replace(old, new)
 
-if RACK:
+if not RACK and W != 3100:
     xdc = sub1(xdc, 'width: 3100px;', 'width: %dpx;' % W)
+    # narrower wide window (Geo): a row of windows that doesn't fit wraps onto the next line
+    xdc = sub1(xdc, '<sc-for list="{{units}}" as="u" hint-placeholder-count="3">\n<div style="display: flex; align-items: stretch">', '<sc-for list="{{units}}" as="u" hint-placeholder-count="3">\n<div style="display: flex; flex-wrap: wrap; row-gap: 14px; align-items: stretch">')
+if RACK:
+    xdc = sub1(xdc, 'width: 3100px;', 'width: {{rackW}}px;' if RACK else 'width: %dpx;' % W)
     # narrower window: keep the header on one line
     xdc = sub1(xdc, 'letter-spacing: .18em; color: {{th.text}}">BASS SYNTH · HEAVY DUTY', 'letter-spacing: .18em; white-space: nowrap; color: {{th.text}}">RACK · BASS SYNTH')
     xdc = sub1(xdc, 'min-width: 260px; font-size: 13px;', 'min-width: 100px; font-size: 13px;')
+    # narrow rack (PANELS closed): the header button group wraps instead of running out of the window
+    xdc = sub1(xdc, '<div style="position: relative; display: flex; align-items: center; gap: 6px; margin-left: auto">', '<div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto">')
     xdc = sub1(xdc, '<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; gap: 24px">',
         '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 12px 24px; gap: 10px 24px">')
     BAR = ('<div style="display: flex; align-items: center; gap: 8px; padding: 0 20px 10px; flex-wrap: wrap">'
-        '<button class="tf-btn" onClick="{{rackMonFlip}}" aria-pressed="{{rackMonOn}}" style="{{rackMonStyle}}">{{rackMonTxt}}</button>'
-        '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin: 0 8px 0 18px">RACK VIEW</span>'
+        '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin: 0 8px 0 0">RACK VIEW</span>'
         '<span style="font-size: 13px; font-weight: 800; letter-spacing: .14em; color: #9A937F">ALL</span>'
         '<button class="tf-btn" onClick="{{rackAllFull}}" style="{{rackAllStyle}}">FULL</button>'
         '<button class="tf-btn" onClick="{{rackAllComp}}" style="{{rackAllStyle}}">COMPACT</button>'
@@ -70,7 +75,7 @@ if RACK:
         '<span style="background: #1C1B19; color: #F2B200; font-weight: 700; font-size: 11px; padding: 0 3px; border-radius: 2px; min-width: 44px; text-align: center">{{c.text}}</span></div></sc-if>\n'
         '<sc-if value="{{c.isKnob}}" hint-placeholder-val="{{ true }}">')
     # right panel: I/O rows (jacks) are drawn inside the stacked-window copy
-    xdc = sub1(xdc, '<div style="{{m2.style}}">', '<div data-rk="{{m2.rk}}" style="{{m2.style}}">')
+    xdc = sub1(xdc, '<div style="{{m2.style}}">', '<div data-rk="{{m2.rk}}" data-rv="{{m2.rv}}" style="{{m2.style}}">')
     xdc = sub1(xdc, '<div style="{{m2.body}}">',
         '<sc-if value="{{m2.isIO}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 4px 4px">'
         '<sc-for list="{{m2.jacks}}" as="j"><div style="{{j.plate}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">'
@@ -81,13 +86,19 @@ if RACK:
     xy = re.search(r'(<sc-if value="\{\{m2\.full\}\}" hint-placeholder-val="\{\{ true \}\}">\n)(<button class="tf-btn" onClick="\{\{p\.cycX\}\}".*?</button>\n<button class="tf-btn" onClick="\{\{p\.cycY\}\}".*?</button>\n)', xdc)
     assert xy, 'rack patch target missing: X/Y assign buttons'
     xdc = xdc[:xy.start()] + xy.group(2) + xy.group(1) + xdc[xy.end():]
-    xdc = sub1(xdc, 'flex-direction: column; gap: 14px; flex: 0 0 auto">\n<sc-for list="{{m.mods}}"', 'flex-direction: column; gap: 14px; flex: {{m.sf}}">\n<sc-for list="{{m.mods}}"')
+    xdc = sub1(xdc, 'flex-direction: column; gap: 14px; flex: 0 0 auto">\n<sc-for list="{{m.mods}}"', 'flex-direction: column; gap: 14px; flex: {{m.sf}}">\n'
+        # collapse arrows in the main rack holder's top corners: close / open the side panels
+        '<sc-if value="{{m.arrows}}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: space-between; align-items: center; height: 26px; margin: -2px 0 -6px">'
+        '<button class="tf-btn" onClick="{{m.arrL.flip}}" aria-label="{{m.arrL.name}}" title="{{m.arrL.name}}" style="{{m.arrStyle}}">{{m.arrL.txt}}</button>'
+        '<span style="font-size: 12px; font-weight: 800; letter-spacing: .3em; color: #5A564C">RACK</span>'
+        '<button class="tf-btn" onClick="{{m.arrR.flip}}" aria-label="{{m.arrR.name}}" title="{{m.arrR.name}}" style="{{m.arrStyle}}">{{m.arrR.txt}}</button></div></sc-if>\n'
+        '<sc-for list="{{m.mods}}"')
 script = re.search(r'<script type="text/x-dc" data-dc-script[^>]*>(.*?)</script>', src, re.S).group(1)
 # windows share each row's spare width, so every row reaches the right edge (no dark gap at the end of a row)
-script = script.replace("'0 0 auto'", "'1 1 auto'").replace("'1 1 0'", "'1 1 auto'")
+script = script.replace("'0 0 auto'", "'1 0 auto'").replace("'1 1 0'", "'1 0 auto'")
 if RACK:
     script = sub1(script, 'nPads = st.xyExp ? 6 : 2,', 'nPads = st.xyExp ? 6 : 4,')   # 4 X/Y pads in the rack
-    script = sub1(script, 'sz: st.xyExp ? 128 : 190, boxW: (st.xyExp ? 128 : 190)', 'sz: st.xyExp ? 128 : 232, boxW: (st.xyExp ? 128 : 232)')   # bigger pads
+    script = sub1(script, 'sz: st.xyExp ? 128 : 190, boxW: (st.xyExp ? 128 : 190)', 'sz: st.xyExp ? 128 : 180, boxW: (st.xyExp ? 128 : 180)')   # bigger pads
     script = sub1(script, "this.state.xyExp ? '6 PADS' : '2 PADS'", "this.state.xyExp ? '6 PADS' : '4 PADS'")
     script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
     script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { ctl, faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
@@ -97,8 +108,14 @@ if RACK:
     script = sub1(script, "      const mv = this.xyPlay(now);\n", "      const mv = this.xyPlay(now);\n      if (this.state.animStop) { if (mv) { this.noHist = true; this.setState({ v: { ...this.state.v, ...mv } }); this.noHist = false; } last = now; this.raf = requestAnimationFrame(tick); return; }\n")
     script = sub1(script, '\n  renderVals() {', '\n' + (ui / 'rack.js').read_text(encoding='utf-8') + '  renderVals() {')
 bridge = (ui / 'bridge.js').read_text(encoding='utf-8')
+if not RACK and W != 3100:
+    bridge = sub1(bridge, 'const BW = 3100;', 'const BW = %d;' % W)
+    script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
 visual = ('<script>' + (ui / 'visual.js').read_text(encoding='utf-8') + '</script>\n<script>' + (ui / 'instrument.js').read_text(encoding='utf-8') + '</script>\n') if RACK else ''   # VISUAL device (rack only)
-if RACK: bridge = sub1(bridge, 'const BW = 3100;', 'const BW = %d;' % W)
+if RACK:
+    bridge = sub1(bridge, 'const BW = 3100;', 'const BW0 = %d;' % W)
+    # rack width follows the PANELS switch (window.__tfBW, set by rackBar)
+    bridge = bridge.replace('BW', '(window.__tfBW || BW0)').replace('const (window.__tfBW || BW0)0 =', 'const BW0 =')
 
 faces = ''.join(
     "@font-face{font-family:'Barlow Condensed';font-weight:%s;font-style:normal;src:url(data:font/woff2;base64,%s) format('woff2')}\n"
@@ -106,11 +123,19 @@ faces = ''.join(
     for w in (500, 600, 700, 800))
 
 RACK_CSS = '''
-[data-rk="KEY · SCALE"] > div:nth-child(2) > div:first-child{zoom:2}
-[data-rk="ARPEGGIATOR"] > div:nth-child(2) > div[style*="background:"]{zoom:1.12;order:1}
-[data-rk="GRAPHIC EQ"] > div:nth-child(2) > div:has(svg){zoom:1.5}
-[data-rk="FX X/Y PADS"] > div:nth-child(2) > div:first-child{max-width:none !important;flex-wrap:nowrap !important}
-''' if RACK else ''
+[data-rk="KEY · SCALE"]:not([data-rv="graph"]) > div:nth-child(2) > div:first-child{zoom:1.72}
+[data-rk="ARPEGGIATOR"]:not([data-rv="graph"]) > div:nth-child(2) > div[style*="background:"]{zoom:1.12;order:1}
+[data-rk="GRAPHIC EQ"]:not([data-rv="graph"]) > div:nth-child(2) > div:has(svg){zoom:1.3}
+[data-rk="FX X/Y PADS"]:not([data-rv="graph"]) > div:nth-child(2) > div:first-child{max-width:none !important;flex-wrap:nowrap !important}
+[data-rk="ENVELOPES"]:not([data-rv="graph"]) svg[aria-label="Envelope curve"]{width:760px;height:228px}
+[data-rv="graph"]:not([data-rk="VISUAL"]):not([data-rk="INSTRUMENT"]) > div:first-child{row-gap:3px !important}
+[data-rv="graph"]:not([data-rk="VISUAL"]):not([data-rk="INSTRUMENT"]) > div:first-child::after{content:"";flex-basis:100%;order:5;height:0}
+[data-rv="graph"]:not([data-rk="VISUAL"]):not([data-rk="INSTRUMENT"]) > div:first-child > div:last-child{order:9;margin-top:0}
+''' if RACK else '''
+/* wide window: the scope pictures a bit smaller so the bottom row fits 3100 px with every window in FULL */
+svg[aria-label="Wave and harmonics"]{width:300px;height:240px}
+svg[aria-label="Vectorscope"]{width:240px;height:240px}
+'''
 page = f'''<!doctype html>
 <html lang="en">
 <head>

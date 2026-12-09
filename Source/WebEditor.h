@@ -21,6 +21,8 @@ public:
 private:
     void timerCallback() override;
     juce::Rectangle<int> workArea() const;
+    int maxHeightHere() const;   // room from the editor's top edge down to the taskbar
+    void keepAboveTaskbar();
     juce::var allParams();
     void setParams(const juce::var& list);
 
@@ -28,6 +30,7 @@ private:
     std::unique_ptr<juce::WebBrowserComponent> web;
     std::map<juce::String, float> sent;   // last value the page knows, per parameter id
     bool pageReady = false, sizingFromPage = false, argsHeld = false;
+    int clampTick = 0;
     double aspect = TOFALOS_DESIGN_W / 1212.0;   // width / height of the page; the page updates it once it has measured itself
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TofalosWebEditor)
 };
