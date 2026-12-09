@@ -8,8 +8,6 @@
   //  * right: I/O panel, one row per device at the device's height (rackAlign), BASIC / FULL jacks (visual only).
   // rack widths (Geo: as narrow as possible for small screens): MONITOR | DEVICES | I/O
   rackWidths() { return { mon: 380, dev: 860, io: 270 }; }
-  // extra width (design px) the person gave the window by dragging its edge; kept between sessions
-  rackX() { if (this.state.rackX === undefined) { let x = 0; try { x = +localStorage.getItem('tofalosRackX') || 0; } catch (e) {} this.state.rackX = Math.max(0, Math.min(4000, Math.round(x))); } return this.state.rackX; }
   rackUnits(units, X) {
     const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon !== false, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
     const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
@@ -114,7 +112,7 @@
     const arrL = { txt: monOpen ? '◂' : '▸', name: monOpen ? 'Close the monitor panel (left)' : 'Open the monitor panel (left)', flip: () => this.setState({ rackMon: !monOpen }) };
     const arrR = { txt: ioOn ? '▸' : '◂', name: ioOn ? 'Close the I/O panel (right)' : 'Open the I/O panel (right)', flip: () => this.setState({ rackIO: !ioOn }) };
     // Geo: the window keeps its width; the rack in the middle grows into the space of a closed side panel
-    const devW = RW.dev + (monOpen ? 0 : RW.mon + 14) + (ioOn ? 0 : RW.io + 14) + this.rackX();
+    const devW = RW.dev + (monOpen ? 0 : RW.mon + 14) + (ioOn ? 0 : RW.io + 14);
     if (devOn) mods.push({ isStack: true, mods: devList, arrows: true, arrL, arrR, arrStyle: AS, sf: '0 0 ' + devW + 'px; max-width: ' + devW + 'px; ' + rail });
     if (ioOn) mods.push({ isGap: true }, { isStack: true, mods: devList.map((d) => this.ioRow(d)), sf: '0 0 ' + RW.io + 'px; ' + dark + 'padding: 6px 4px; gap: 4px; ' });
     while (mods.length && mods[0].isGap) mods.shift(); while (mods.length && mods[mods.length - 1].isGap) mods.pop();
@@ -300,7 +298,7 @@
     const tg = (k) => ({ lbl: { scope: 'SCOPE', keys: 'KEYS', leds: 'LEDS', seq: 'SEQ' }[k], on: !!show[k], style: B(!!show[k]), pick: () => this.setState({ rackShow: { ...show, [k]: !show[k] } }) });
     const ioOn = st.rackIO !== false, n = 1 + (mon ? 1 : 0) + (ioOn ? 1 : 0);
     const base = 40 + RW.mon + RW.dev + RW.io + 2 * 14;   // window width stays the same; closing a panel widens the rack (Geo)
-    const rackW = base + this.rackX();   // dragging the window wider widens the rack in the middle (Geo)
+    const rackW = base;   // dragging the window edge zooms the whole rack (bridge hostSize)
     window.__tfBase = base; window.__tfBW = rackW;
     return { rackW, rackMonStyle: B(mon), rackMonTxt: mon ? '◂ MONITOR' : '▸ MONITOR', rackMonOn: mon, rackMonFlip: () => this.setState({ rackMon: !mon }),
       rackAllStyle: B(false), rackAllFull: () => this.setAllViews('full'), rackAllComp: () => this.setAllViews('compact'), rackAllGraph: () => this.setAllViews('graph'),

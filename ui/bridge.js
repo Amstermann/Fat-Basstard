@@ -109,20 +109,9 @@
     J.backend.addEventListener('params', (m) => applyFromPlugin(c, m));
     J.backend.addEventListener('audio', (a) => { c.visAudio = a; c.visAudioT = performance.now(); });   // VISUAL device analysis
     J.backend.addEventListener('hostSize', ({ w }) => {
-      // rack: dragging the edge wider keeps the zoom and widens the rack in the middle; narrower than the rack's own width zooms out
-      const base = window.__tfBase;
-      if (base && c.rackX) {
-        const z0 = c.state.uiSize || 1, sw = (window.screen && window.screen.availWidth) || 99999;
-        if (w >= Math.round(base * z0) - 2) {
-          const x = Math.max(0, Math.min(Math.floor((sw - 24) / z0 - base), Math.round(w / z0 - base)));
-          lastSize = ''; if (x !== c.rackX()) { try { localStorage.setItem('tofalosRackX', String(x)); } catch (e) {} c.setState({ rackX: x }); } else fitWindow(c);
-          return;
-        }
-        if (c.rackX() !== 0) { try { localStorage.setItem('tofalosRackX', '0'); } catch (e) {} c.state.rackX = 0; }
-        const z = Math.max(0.3, Math.min(1.5, w / base)); fromHost = true; lastZoom = z; wantZ = z; lastSize = ''; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; });
-        return;
-      }
-      const z = Math.max(0.3, Math.min(1.5, w / BW)); fromHost = true; lastZoom = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
+      // dragging the window edge zooms the whole page (racks, displays, knobs, text, faders) to the new width (Geo)
+      const fw = window.__tfBase || BW, z = Math.max(0.3, Math.min(1.5, w / fw));
+      fromHost = true; lastZoom = z; wantZ = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
     call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && Array.isArray(r.fxOrder) && r.fxOrder.length === (c.state.fxOrder || []).length) { sentOrder = r.fxOrder.join(','); c.noHist = true; c.setState({ fxOrder: r.fxOrder }); c.noHist = false; } if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
     if (document.fonts) document.fonts.ready.then(() => { if (ready) { lastSize = ''; fitWindow(c); } });
   } else ready = true;
