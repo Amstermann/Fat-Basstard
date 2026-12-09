@@ -1258,9 +1258,10 @@ class Component extends DCLogic {
       const ch = D(id)[9], n = ch.length, cur = this.state.v[id], set = (i) => this.setV(id, ((i % n) + n) % n);
       return { selTitle: title, selAria: title + ' selector', selNow: cur + 1, selMax: n, selRot: 'rotate(' + (-135 + cur * 270 / (n - 1)).toFixed(1) + ' 70 70)',
         selNext: () => set(this.state.v[id] + 1), selKey: (e) => { const k = e.key; if (k === 'ArrowRight' || k === 'ArrowUp') { e.preventDefault(); set(this.state.v[id] + 1); } else if (k === 'ArrowLeft' || k === 'ArrowDown') { e.preventDefault(); set(this.state.v[id] - 1); } },
-        selLabels: ch.map((nm, i) => { const a = (-225 + i * 270 / (n - 1)) * Math.PI / 180, x = 90 + 80 * Math.cos(a), y = 88 + 80 * Math.sin(a), on = cur === i;
+        // label buttons as wide as their text so neighbouring click areas don't overlap
+        selLabels: ch.map((nm, i, _, lw = (t) => Math.min(40, t.length * 5.4 + 2)) => { const a = (-225 + i * 270 / (n - 1)) * Math.PI / 180, x = 90 + 80 * Math.cos(a), y = 88 + 80 * Math.sin(a), on = cur === i;
           return { name: nm, on, aria: title + ' ' + nm, pick: () => set(i),
-            style: 'position: absolute; left: ' + (x - 20).toFixed(1) + 'px; top: ' + (y - 8).toFixed(1) + 'px; width: 40px; height: 16px; padding: 0; border: 0; border-radius: 2px; cursor: pointer; font-family: inherit; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; letter-spacing: .02em; ' + (on ? 'background: #1C1B19; color: #FFB43A' : 'background: none; color: #1C1B19') }; }) };
+            style: 'position: absolute; left: ' + (x - lw(nm) / 2).toFixed(1) + 'px; top: ' + (y - 8).toFixed(1) + 'px; width: ' + lw(nm).toFixed(1) + 'px; height: 16px; padding: 0; border: 0; border-radius: 2px; cursor: pointer; font-family: inherit; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; letter-spacing: .02em; ' + (on ? 'background: #1C1B19; color: #FFB43A' : 'background: none; color: #1C1B19') }; }) };
     };
     // stepped knob for a choice param (stores the index); drag keeps a fractional position so small moves add up
     const stepKnob = (id) => { const d = D(id), ch = d[9], n = ch.length, cur = this.state.v[id], kid = id + 'K', dragging = this.state.drag === 'k:' + kid;
@@ -1390,9 +1391,14 @@ class Component extends DCLogic {
       if (kind === 'k') return { ...this.knobCtl(id, label, () => this.state.v[id], (p) => this.setV(id, p), choices[Math.round(V[id] * (choices.length - 1))]), cap: padCol[id] || '#F2B200' };
       if (kind === 'c') {
         const n = choices.length; let cols = n >= 13 ? 5 : n === 7 || n >= 8 ? 4 : n > 4 ? 3 : n, wv = id === 'wave' || id === 'obWave'; if (colsOv) cols = colsOv;
-        return { isChoice: true, label, boxStyle: 'display: flex; flex-direction: column; gap: 3px; width: ' + (cols * (cw || 50) + 6) + 'px',
+        // labels must fit their button: break after > and /, long words get a smaller font, and a 5-wide grid that
+        // still can't fit goes to 4 wider columns (same box width)
+        const lab = (o) => o.replace('&amp;', '&').replace(/([>/])(?=\S)/g, '$1\u200b'), word = (o) => Math.max(...lab(o).split(/[\s\u200b]+/).map((w) => w.length));
+        let cwE = cw || 50; if (!wv && cols === 5 && cwE <= 50 && Math.max(...choices.map(word)) * 0.5 * 10.5 + 19 > cwE) { cols = 4; cwE = Math.round((5 * cwE + 6) / 4); }
+        const fit = (o) => (wv ? 13 : Math.max(9.5, Math.min(13, Math.floor(((cwE - 19) / (word(o) * 0.5)) * 2) / 2)));
+        return { isChoice: true, label, boxStyle: 'display: flex; flex-direction: column; gap: 3px; width: ' + (cols * cwE + 6) + 'px',
           gridStyle: 'display: grid; grid-template-columns: repeat(' + cols + ', minmax(0, 1fr)); gap: 3px',
-          opts: choices.map((o, i) => ({ label: o.replace('&amp;', '&'), on: V[id] === i, lens: wv ? waveLens(V[id] === i) : lensCss(V[id] === i, 13), pick: () => this.setV(id, i),
+          opts: choices.map((o, i) => ({ label: lab(o), on: V[id] === i, lens: wv ? waveLens(V[id] === i) : lensCss(V[id] === i, fit(o)), pick: () => this.setV(id, i),
           hasIcon: wv, icon: wv ? wavePts(i, 40, 16, 1, 0, 0) : '', iconCol: V[id] === i ? '#7CFF6B' : '#3C7434' })) };
       }
       return { isToggle: true, label, boxStyle: 'display: flex; flex-direction: column; gap: 3px; width: ' + (tw || 96) + 'px', on: V[id], state: V[id] ? 'ON' : 'OFF', lens: lensCss(V[id], 15), flip: () => this.setV(id, !this.state.v[id]) };

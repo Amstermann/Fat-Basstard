@@ -656,14 +656,14 @@
   const CSS = `:host{display:block;width:100%;font-family:'Barlow Condensed',sans-serif;color:#1C1B19}
   *{box-sizing:border-box}.row{display:flex;gap:10px;align-items:stretch}.col{display:flex;flex-direction:column;gap:6px}
   .scrw{position:relative;background:#000;border:2px solid #000;border-radius:6px;overflow:hidden}.scrw canvas{display:block;width:100%;height:100%}
-  .hud{position:absolute;left:8px;top:5px;color:#7CFF6B;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 3px #000}
+  .hud{position:absolute;left:8px;top:5px;max-width:calc(100% - 250px);color:#7CFF6B;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 3px #000}
   .camerr{position:absolute;left:8px;right:8px;bottom:6px;display:none;color:#fff;background:rgba(216,38,28,.9);font-size:13px;font-weight:800;letter-spacing:.04em;padding:4px 8px;border-radius:3px;pointer-events:none}
   .hudr{position:absolute;right:8px;top:5px;color:#FFB43A;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 3px #000}
   button{font-family:inherit;cursor:pointer;background:#1C1B19;border:2px solid #000;border-radius:3px;padding:2px}
   button>span{display:flex;align-items:center;justify-content:center;min-height:22px;padding:0 7px;border-radius:2px;font-weight:800;font-size:12.5px;letter-spacing:.05em;background:#2E2A20;color:#9A937F;box-shadow:inset 0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
   .xfb{display:flex;align-items:center;gap:4px;padding:2px 5px;border:2px solid #1C1B19;border-radius:4px;background:#1C1B19}
   .xfl{font-weight:900;font-size:11.5px;letter-spacing:.08em;line-height:1.05;color:#F2B200;text-align:right;white-space:nowrap;margin-right:2px}
-  .xfv{min-width:78px;height:24px;display:flex;align-items:center;justify-content:center;padding:0 6px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:14px;letter-spacing:.05em;color:#7CFF6B;white-space:nowrap}
+  .xfv{flex:none;min-width:78px;height:24px;display:flex;align-items:center;justify-content:center;padding:0 6px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:14px;letter-spacing:.05em;color:#7CFF6B;white-space:nowrap}
   .pnm{flex:1;min-width:0;height:24px;display:flex;align-items:center;justify-content:center;padding:0 4px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:12px;color:#7CFF6B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   button.vb>span{min-height:18px;font-size:10.5px;padding:0 5px}
   button.on>span{background:#FFB43A;color:#1C1B19;box-shadow:0 0 10px 2px rgba(255,170,40,.55),inset 0 0 6px rgba(255,255,255,.5)}
@@ -728,7 +728,7 @@
   const xtTxt = (x) => (x < 0.02 ? 'INSTANT' : x < 1 ? Math.round(x * 1000) + ' ms' : (Math.round(x * 100) / 100) + ' s');
   const xfBox = (parent) => {
     const w = el('<div class="xfb" title="How long visual changes fade (RANDOM, presets, auto changes, engine / object switches). Visuals only."><span class="xfl">CROSSFADE<br>TIME</span></div>');
-    const v = el('<span class="xfv"></span>'), show = () => (v.textContent = Math.abs(S.tl.fin - S.tl.fout) < 0.01 ? xtTxt(S.tl.fin) : 'IN ' + xtTxt(S.tl.fin) + ' · OUT ' + xtTxt(S.tl.fout));
+    const v = el('<span class="xfv"></span>'), show = () => (v.textContent = Math.abs(S.tl.fin - S.tl.fout) < 0.01 ? xtTxt(S.tl.fin) : xtTxt(S.tl.fin).replace(/ s$/, '') + ' / ' + xtTxt(S.tl.fout)); w.title += ' · IN / OUT when they differ';
     const step = (d) => { const cur = Math.max(S.tl.fin, S.tl.fout), up = XT.filter((x) => x > cur + 1e-6), dn = XT.filter((x) => x < cur - 1e-6);
       S.tl.fin = S.tl.fout = d > 0 ? (up.length ? up[0] : XT[XT.length - 1]) : (dn.length ? dn[dn.length - 1] : 0); save(); show(); const h = document.querySelector('tf-vis'); if (h && h.__mode) ui.build(h, h.__mode); };
     const dn = B('◂', false, () => step(-1)), up = B('▸', false, () => step(1)); dn.setAttribute('aria-label', 'Shorter visual crossfade'); up.setAttribute('aria-label', 'Longer visual crossfade');
@@ -766,10 +766,10 @@
     top.appendChild(el('<span style="flex:1"></span>')); xfBox(top);
     top.appendChild(B('▶ PLAY', playing, () => { playing = true; ui.build(host, mode); })); top.appendChild(B('■ STOP', !playing, () => { playing = false; ui.build(host, mode); }));
     top.appendChild(B('⚄ RANDOM', false, randomNow));
-    top.appendChild(el('<span class="stat" style="color:#7CFF6B;font-weight:800;font-size:12px;letter-spacing:.08em;margin-left:6px;min-width:0;flex:0 1 190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>'));
     const r1 = el('<div class="row"></div>'); box.appendChild(r1);
     const left = el('<div class="col" style="width:520px;flex:none"></div>'); r1.appendChild(left);
     left.appendChild(el('<div class="scrw" style="height:' + Math.round(516 / (ASP[S.out.aspect] || 16 / 9)) + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span><span class="camerr"></span></div>'));
+    left.appendChild(el('<span class="stat" style="color:#1C1B19;font-weight:800;font-size:12px;letter-spacing:.08em"></span>'));
     const ob = el('<div style="display:flex;gap:4px;flex-wrap:wrap"></div>'); left.appendChild(ob);
     ob.appendChild(B('▣ WINDOW', !fsEl, () => ui.fs(false))); ob.appendChild(B('⛶ FULL SCREEN', !!fsEl, () => ui.fs(true)));
     for (const a of Object.keys(ASP)) ob.appendChild(B(a, S.out.aspect === a, () => { S.out.aspect = a; save(); ui.build(host, mode); }));
