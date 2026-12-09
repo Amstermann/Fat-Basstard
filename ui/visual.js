@@ -728,6 +728,13 @@
   .pnm{flex:1;min-width:0;height:24px;display:flex;align-items:center;justify-content:center;padding:0 4px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:12px;color:#7CFF6B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rhg{padding:4px 6px;flex:1 1 420px}.rhr{display:flex;align-items:center;gap:3px;margin:2px 0}.rhl{width:86px;flex:none;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-align:right;padding-right:5px}
   .rhl.fx{color:#FFB43A}.rhl.tr{color:#7CFF6B}.rhh{width:42px;flex:1 1 42px;font-size:10px;font-weight:800;text-align:center;color:#F2B200;white-space:nowrap}
+.rhpw{flex:1 1 380px;max-width:460px;min-width:0}
+  .rhp{display:grid;grid-template-columns:82px repeat(8,minmax(0,1fr));grid-template-rows:24px;grid-auto-rows:15px;gap:3px;padding:6px 8px;box-sizing:border-box;background:#1C1B19;border:2px solid #000;border-radius:4px}
+  .rph{font-size:9.5px;font-weight:800;color:#F2B200;text-align:center;line-height:1;white-space:nowrap;height:22px;display:flex;align-items:flex-end;justify-content:center}
+  .rps{grid-column:2 / -1;font-size:10px;font-weight:800;letter-spacing:.04em;align-self:end}.rps.fx{color:#FFB43A}.rps.tr{color:#7CFF6B}
+  .rpl{font-size:10.5px;font-weight:800;line-height:1;align-self:center;text-align:right;padding-right:4px;white-space:nowrap;overflow:hidden}.rpl.fx{color:#FFB43A}.rpl.tr{color:#7CFF6B}
+  .rpc{background:#2E2A20;border-radius:2px;box-shadow:inset 0 1px 3px #000;cursor:pointer}.rpc:hover{background:#4A453A}.rpc.on.fx{background:#FFB43A;box-shadow:0 0 7px 1px rgba(255,170,40,.6)}.rpc.on.tr{background:#7CFF6B;box-shadow:0 0 7px 1px rgba(124,255,107,.6)}
+  .rhb{display:flex;gap:4px;flex-wrap:wrap}
   .rc{width:42px;height:15px;flex:1 1 42px;background:#2E2A20;border-radius:2px;box-shadow:inset 0 1px 3px #000;cursor:pointer}.rc:hover{background:#4A453A}
   .rc.on.fx{background:#FFB43A;box-shadow:0 0 7px 1px rgba(255,170,40,.6)}.rc.on.tr{background:#7CFF6B;box-shadow:0 0 7px 1px rgba(124,255,107,.6)}
   button.vb>span{min-height:18px;font-size:10.5px;padding:0 5px}
@@ -802,6 +809,27 @@
     bar.appendChild(B('ALL OFF', false, () => { S.rh.fx = {}; S.rh.tr = null; save(); rb(); }));
     bar.appendChild(B('⚄ RANDOM RHYTHM', false, () => rollRhythm(true)));
     return w; }
+  // RHYTHM next to HUE FAMILY / ATMOSPHERE (Geo, as in the sketch): video effects + transitions on the DAW beat (video only, no sound)
+  function rhythmPad(parent, host, mode) {
+    const rb = () => ui.build(host, mode);
+    const d = el('<div class="col rhpw" style="gap:3px"><span class="lbl" style="display:flex;align-items:center;gap:4px;height:15px;overflow:visible"><span style="flex:1">RHYTHM · SYNCED EFFECTS + TRANSITIONS</span></span>'
+      + '<div class="rhp"></div><span class="lbl">RHYTHM SCALE</span><div class="rhb"></div><div class="rhb"></div></div>'); parent.appendChild(d);
+    const hd = d.firstChild; lockDice(hd, 'RHYTHM', !!S.rh.lock, !!S.rh.dice, () => { S.rh.lock = !S.rh.lock; save(); rb(); }, () => { S.rh.dice = !S.rh.dice; save(); rb(); });
+    for (const b of hd.querySelectorAll('button')) { b.style.width = b.style.minWidth = b.style.height = '18px'; b.style.flex = '0 0 18px'; }
+    const g = d.children[1]; ui.rhCells = [];
+    g.appendChild(el('<span></span>')); for (const r of RH_RATES) g.appendChild(el('<span class="rph">' + r.replace(' ', '<br>') + '</span>'));
+    for (const [names, kind, head] of [[RH_FX, 'fx', 'EFFECTS · on the beat'], [RH_TR, 'tr', 'TRANSITIONS · next look on the beat']]) {
+      g.appendChild(el('<span class="rps ' + kind + '">' + head + '</span>'));
+      for (const nm of names) {
+        g.appendChild(el('<span class="rpl ' + kind + '">' + nm + '</span>'));
+        RH_RATES.forEach((r, j) => { const on = kind === 'fx' ? S.rh.fx[nm] === j : !!(S.rh.tr && S.rh.tr.kind === nm && S.rh.tr.rate === j);
+          const c = el('<span class="rpc' + (on ? ' on ' + kind : '') + '" role="button" title="' + nm + ' · ' + r + '"></span>'); g.appendChild(c); if (on) ui.rhCells.push([c, kind === 'fx' ? nm : 'TR']);
+          c.onclick = () => { if (kind === 'fx') S.rh.fx[nm] = on ? -1 : j; else S.rh.tr = on ? null : { kind: nm, rate: j }; save(); rb(); }; }); } }
+    const b1 = d.children[3], b2 = d.children[4];
+    for (const sc of RH_SCALES) b1.appendChild(B(sc, S.rh.scale === sc, () => { S.rh.scale = sc; save(); rb(); }));
+    b2.appendChild(B('ALL OFF', false, () => { S.rh.fx = {}; S.rh.tr = null; save(); rb(); }));
+    b2.appendChild(B('⚄ RANDOM RHYTHM', false, () => rollRhythm(true)));
+    return d; }
   function drag(el, get, set, lo, hi, after) {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); ui.dragging = true; const y0 = e.clientY, v0 = get();
       const mv = (ev) => { const k = (ev.shiftKey ? 0.2 : 1) * (y0 - ev.clientY) / 160; set(clamp(v0 + k * (hi - lo), lo, hi)); after && after(); };
@@ -912,10 +940,9 @@
         const lv = el('<td><span data-lv="' + i + '" style="display:inline-block;height:8px;background:#7CFF6B;width:0"></span></td>'); tr.appendChild(lv); });
       t.appendChild(el('<div class="note" style="margin-top:4px">The analysis listens to this plugin\'s own output (after the effects). Band centres are fixed: 40 · 100 · 250 · 630 Hz · 1.6 · 4 · 10 kHz.</div>')); },
     VISUALS(t, host, mode) { const c = S.cur;
-      t.innerHTML = '<div class="sec">COLOUR + ATMOSPHERE · X/Y PADS over every look (double-click a pad = neutral)</div>';
-      const pr = el('<div class="row" style="gap:16px;align-items:flex-start"></div>'); t.appendChild(pr); pads(pr, 170);
-      const rwrap = el('<div style="margin-top:6px"></div>'); t.appendChild(rwrap); rhythmWin(rwrap, host, mode);
-      pr.appendChild(el('<div class="note" style="max-width:420px;align-self:center">HUE FAMILY: left to right picks the colour family (red, yellow, green, cyan, blue, magenta); up = every colour of the look, down = only that family.<br><br>ATMOSPHERE: left = calm and slow, right = intense (speed, spin, turbulence, flashes); up = bright and clear, down = dark and misty (blur, longer trails). Centre = the look as made.</div>'));
+      t.innerHTML = '<div class="sec">COLOUR + ATMOSPHERE + RHYTHM · PADS over every look (double-click a pad = neutral)</div>';
+      const pr = el('<div class="row" style="gap:16px;align-items:flex-start;justify-content:center"></div>'); t.appendChild(pr); const pl = el('<div class="col" style="gap:8px;width:356px;flex:none"><div class="row" style="gap:16px;align-items:flex-start"></div></div>'); pr.appendChild(pl); pads(pl.firstChild, 170); rhythmPad(pr, host, mode);
+      pl.appendChild(el('<div class="note">HUE FAMILY: left to right picks the colour family (red, yellow, green, cyan, blue, magenta); up = every colour of the look, down = only that family.<br><br>ATMOSPHERE: left = calm and slow, right = intense (speed, spin, turbulence, flashes); up = bright and clear, down = dark and misty (blur, longer trails). Centre = the look as made.<br><br>RHYTHM (video only, no sound): click a cell = that effect or transition runs on the DAW beat at that note value, click again = off.</div>'));
       const layers = () => { t.appendChild(el('<div class="sec" style="margin-top:6px">ENGINES · LAYERS (top to bottom = drawn first to last)</div>'));
       const tb = el('<div class="dk" style="padding:3px"><table><tr><th>LAYER</th><th>ON</th><th>ENGINE</th><th>OBJECT</th><th>OPACITY</th><th>BLEND</th><th>HUE +</th><th></th></tr></table></div>'); t.appendChild(tb); const T = tb.querySelector('table');
       c.layers.forEach((l, i) => { const tr = document.createElement('tr'); T.appendChild(tr); const td = (x) => { const d = document.createElement('td'); if (typeof x === 'string') d.innerHTML = x; else d.appendChild(x); tr.appendChild(d); return d; };
