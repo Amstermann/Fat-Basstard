@@ -2144,7 +2144,8 @@ class Component extends DCLogic {
   const SRC = ['SUB', 'BASS', 'LO MID', 'MID', 'HI MID', 'PRES', 'BRILL', 'RMS', 'PEAK', 'BEAT', 'ONSET', 'CENTROID', 'FLUX', 'WIDTH', 'PHASE', 'LOUD', 'ZCR', 'LFO', 'RANDOM'];
   const CURVES = ['LIN', 'EXP', 'LOG', 'S'], RATES = ['CONT', '1/1', '1/2', '1/4', '1/8'];
   const ENG = { FRACTAL: ['PLASMA', 'JULIA', 'TUNNEL'], PARTICLE: ['EMITTER', 'STARFIELD', 'SWARM'], FLUID: ['FLOW', 'SMOKE', 'VORTEX'],
-    GEOMETRIC: ['TUNNEL', 'CUBE', 'SPHERE', 'LANDSCAPE'], WAVEFORM: ['RING', 'SPECTRUM', 'BARS', 'LISSAJOUS'], KALEIDO: ['FOLD', 'MIRROR H', 'MIRROR V'] };
+    GEOMETRIC: ['TUNNEL', 'CUBE', 'SPHERE', 'LANDSCAPE'], WAVEFORM: ['RING', 'SPECTRUM', 'BARS', 'LISSAJOUS'], KALEIDO: ['FOLD', 'MIRROR H', 'MIRROR V'],
+    CAMERA: ['DIRECT', 'MIRROR', 'PIXELATE', 'RGB SPLIT', 'THRESHOLD', 'POSTERIZE', 'EDGES', 'INVERT'] };
   const ENGS = Object.keys(ENG), BLENDS = { ALPHA: 'source-over', ADD: 'lighter', SCREEN: 'screen', MULTIPLY: 'multiply', OVERLAY: 'overlay', DIFF: 'difference' };
   const base0 = () => Object.fromEntries(DEST.map((d) => [d[0], d[4]]));
   const L = (eng, obj, op, blend, hue, on) => ({ on: on !== false, eng, obj, op, blend, hue: hue || 0 });
@@ -2173,8 +2174,11 @@ class Component extends DCLogic {
   const KEY = 'tofalosVis1';
   const S = (() => { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     const d = { cur: clone(FACTORY[0]), bands: BANDS.map((_, i) => ({ sens: 0.5, smooth: 0.3, thr: 0.05, atk: 5, rel: i < 2 ? 160 : 220, gain: 0 })),
-      tl: { auto: false, every: 16, mode: 'MORPH', dur: 2, prob: 1, order: 'NEXT' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], tab: 'MODULATION', band: 1, eqOn: true };
-    return s && s.cur && s.bands ? { ...d, ...s } : d; })();
+      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], tab: 'MODULATION', band: 1, eqOn: true };
+    if (!(s && s.cur && s.bands)) return d;
+    const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) } };
+    if (typeof o.tl.every === 'number') o.tl.every = { 4: '1 BAR', 8: '2 BARS', 16: '4 BARS', 32: '8 BARS', 64: '16 BARS' }[o.tl.every] || '4 BARS';
+    if (o.tl.mode === 'CROSSFADE') o.tl.mode = 'FADE'; return o; })();
   let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }, 300); };
 
   // ---- analysis: native frame (13 values) -> shaped sources 0..1
@@ -2187,6 +2191,7 @@ class Component extends DCLogic {
     const native = !!window.__JUCE__, fresh = comp && comp.visAudio && performance.now() - (comp.visAudioT || 0) < 600;
     const a = fresh ? comp.visAudio : native ? new Array(13).fill(0) : demoFrame(t);
     A.live = fresh; A.demo = !native;
+    if (fresh && a.length > 15) A.host = { bpm: +a[13], ppq: +a[14], playing: !!a[15], at: comp.visAudioT }; else if (!fresh) A.host = null;
     let fl = 0, cs = 0, ws = 0;
     for (let i = 0; i < 7; i++) { const b = S.bands[i], fl0 = -30 - 50 * b.sens, d = dB(a[i]) + b.gain;
       let n = clamp((d - fl0) / (-6 - fl0), 0, 1); n = n < b.thr ? 0 : (n - b.thr) / Math.max(0.01, 1 - b.thr);
@@ -2212,10 +2217,9 @@ class Component extends DCLogic {
     return { RMS: A.rms, PEAK: A.peak, BEAT: A.beat, ONSET: A.onset, CENTROID: A.centroid, FLUX: A.flux, WIDTH: A.width, PHASE: A.phase, LOUD: A.loud, ZCR: A.zcr, LFO: A.lfo, RANDOM: Math.random() }[s] || 0; };
 
   // ---- modulation matrix: every slot shapes its source and adds to one destination
-  const modState = [];
-  function modulate(base, mods, t, dt) {
+  function modulate(base, mods, t, dt, msArr) {
     const v = { ...base };
-    mods.forEach((m, i) => { const ms = modState[i] || (modState[i] = { env: 0, sm: 0, held: 0, last: -1 }); if (!m.on || !DI[m.dst]) return;
+    mods.forEach((m, i) => { const ms = msArr[i] || (msArr[i] = { env: 0, sm: 0, held: 0, last: -1 }); if (!m.on || !DI[m.dst]) return;
       let s = srcVal(m.src);
       if (m.rate !== 'CONT') { const div = { '1/1': 4, '1/2': 2, '1/4': 1, '1/8': 0.5 }[m.rate] * (A.beatLen || 0.5), slot = Math.floor(t / div); if (slot !== ms.last) { ms.last = slot; ms.held = s; } s = ms.held; }
       s = s < m.thr ? 0 : (s - m.thr) / Math.max(0.01, 1 - m.thr); if (m.inv) s = 1 - s;
@@ -2264,13 +2268,19 @@ class Component extends DCLogic {
     const o = { ...v }; for (const d of DEST) o[d[0]] = clamp(e[d[0]], d[2], d[3]); return o;
   }
 
-  // ---- renderer
-  const cv = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d')]; };
-  const [accA, cA] = cv(), [accB, cB] = cv(), [lay, cL] = cv(), [fr, cF] = cv();
-  let acc = accA, cAcc = cA, tmp = accB, cTmp = cB, W = 640, H = 360, parts = [], tracers = [], stars = [];
+  // ---- renderer: every visual is a SCENE with its own feedback buffers and particles, so the old and the new one
+  // can both run while the new one fades in and the old one fades out
+  const cv = (o) => { const c = document.createElement('canvas'); return [c, c.getContext('2d', o)]; };
+  const [lay, cL] = cv(), [fr, cF] = cv(), [cm, cCm] = cv(), [chn, cCh] = cv(), [lo, cLo] = cv({ willReadFrequently: true });
+  let W = 640, H = 360, acc = null, parts = [], tracers = [], stars = [];
+  const mkScene = () => { const [a, ca] = cv(), [b, cb] = cv(); return { acc: a, cAcc: ca, tmp: b, cTmp: cb, ms: [], parts: [], tracers: [], stars: [] }; };
+  const pool = [], recycle = (sc) => { if (sc && pool.length < 3) pool.push(sc); };
+  const getScene = () => { const sc = pool.pop() || mkScene(); for (const c of [sc.acc, sc.tmp]) { c.width = W; c.height = H; } sc.cAcc.clearRect(0, 0, W, H); sc.ms = []; sc.parts = []; sc.tracers = []; sc.stars = []; return sc; };
+  let scA = mkScene(), modState = scA.ms, tr = null;
   const RES = { LOW: 480, MED: 640, HIGH: 960 }, ASP = { '16:9': 16 / 9, '21:9': 21 / 9, '4:3': 4 / 3 };
-  function size() { const w = RES[S.out.q] || 640, h = Math.round(w / (ASP[S.out.aspect] || 16 / 9)); if (w === W && h === H && acc.width === w) return;
-    W = w; H = h; for (const c of [accA, accB, lay]) { c.width = W; c.height = H; } fr.width = 200; fr.height = Math.round(200 * H / W); }
+  function size() { const w = RES[S.out.q] || 640, h = Math.round(w / (ASP[S.out.aspect] || 16 / 9)); if (w === W && h === H && scA.acc.width === w) return;
+    W = w; H = h; for (const sc of [scA, tr && tr.sc]) if (sc) for (const c of [sc.acc, sc.tmp]) { c.width = W; c.height = H; }
+    for (const c of [lay, cm, chn]) { c.width = W; c.height = H; } fr.width = 200; fr.height = Math.round(200 * H / W); }
   const pal = (t, h) => { const o = h / 360; return [127.5 + 127.5 * Math.cos(TAU * (t + o)), 127.5 + 127.5 * Math.cos(TAU * (t + o + 0.33)), 127.5 + 127.5 * Math.cos(TAU * (t + o + 0.67))]; };
   const col = (t, h, a) => { const c = pal(t, h); return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a == null ? 1 : a) + ')'; };
   const nz = (x, y, t) => Math.sin(x * 1.7 + Math.sin(y * 1.3 + t)) * Math.cos(y * 1.1 + Math.sin(x * 0.7 - t));
@@ -2355,6 +2365,32 @@ class Component extends DCLogic {
         c.fillStyle = col(i / N + t * 0.03, hue, 0.75); c.fillRect(i * bw + 2, h - bh, bw - 4, bh); } return; }
       const amp = R * (0.3 + A.rms * 0.6), ph = sp * 0.7, ka = 2 + Math.round(v.detail * 4), kb = ka + 1; c.strokeStyle = col(t * 0.04 + 0.5, hue); c.beginPath();
       for (let i = 0; i <= 400; i++) { const u = (i / 400) * TAU; c.lineTo(cx + Math.sin(ka * u + ph) * amp * (1 + A.band[2] * 0.4), cy + Math.sin(kb * u) * amp * (1 + A.band[4] * 0.4)); } c.stroke(); return; }
+    if (l.eng === 'CAMERA') { // live camera, fitted to cover the screen, with audio-reactive effects (DETAIL, WARP, BASS)
+      const vd = cam.video;
+      if (!vd || vd.readyState < 2 || !vd.videoWidth) { c.fillStyle = 'rgba(255,180,58,.55)'; c.font = '800 ' + Math.round(h / 14) + 'px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.fillText(cam.err ? 'CAMERA: ' + cam.err : 'CAMERA OFF · VISUALS ▸ CAMERA ON', w / 2, h / 2); c.textAlign = 'start'; return; }
+      const k = Math.max(w / vd.videoWidth, h / vd.videoHeight) * v.zoom * (1 + A.band[1] * 0.08), dw = vd.videoWidth * k, dh = vd.videoHeight * k, ra = (v.rot * Math.PI) / 180;
+      cCm.setTransform(1, 0, 0, 1, 0, 0); cCm.globalCompositeOperation = 'source-over'; cCm.globalAlpha = 1; cCm.clearRect(0, 0, w, h);
+      cCm.translate(cx, cy); cCm.rotate(ra); if (ob === 'MIRROR') cCm.scale(-1, 1); cCm.drawImage(vd, -dw / 2, -dh / 2, dw, dh); cCm.setTransform(1, 0, 0, 1, 0, 0);
+      if (ob === 'DIRECT' || ob === 'MIRROR') { c.drawImage(cm, 0, 0); return; }
+      if (ob === 'INVERT') { c.filter = 'invert(1) hue-rotate(' + Math.round(hue) + 'deg)'; c.drawImage(cm, 0, 0); c.filter = 'none'; return; }
+      if (ob === 'RGB SPLIT') { const d = (3 + v.warp * 24 + A.band[1] * 30) * (w / 640);
+        for (const [cl, dx] of [['#FF0000', -d], ['#00FF00', 0], ['#0000FF', d]]) { cCh.globalCompositeOperation = 'source-over'; cCh.clearRect(0, 0, w, h); cCh.drawImage(cm, dx, 0);
+          cCh.globalCompositeOperation = 'multiply'; cCh.fillStyle = cl; cCh.fillRect(0, 0, w, h); cCh.globalCompositeOperation = 'destination-in'; cCh.drawImage(cm, dx, 0);
+          c.globalCompositeOperation = 'lighter'; c.drawImage(chn, 0, 0); }
+        c.globalCompositeOperation = 'source-over'; return; }
+      if (ob === 'PIXELATE') { const n = Math.max(8, Math.round(w / (4 + v.detail * 28 + A.band[1] * 14))), m = Math.max(4, Math.round(n * h / w));
+        lo.width = n; lo.height = m; cLo.drawImage(cm, 0, 0, n, m); c.imageSmoothingEnabled = false; c.drawImage(lo, 0, 0, w, h); c.imageSmoothingEnabled = true; return; }
+      const lw = 192, lh = Math.round(192 * h / w); lo.width = lw; lo.height = lh; cLo.drawImage(cm, 0, 0, lw, lh);
+      const img = cLo.getImageData(0, 0, lw, lh), d = img.data, Lm = new Float32Array(lw * lh);
+      for (let i = 0, j = 0; j < Lm.length; i += 4, j++) Lm[j] = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255;
+      const thr = 0.25 + 0.5 * (1 - v.detail) - A.band[1] * 0.15, lv = 2 + Math.round(v.detail * 6);
+      for (let y = 0, i = 0, j = 0; y < lh; y++) for (let x = 0; x < lw; x++, i += 4, j++) {
+        let q;
+        if (ob === 'THRESHOLD') { if (Lm[j] < thr) { d[i + 3] = 0; continue; } q = Lm[j]; }
+        else if (ob === 'POSTERIZE') { for (let ch = 0; ch < 3; ch++) d[i + ch] = Math.round((d[i + ch] / 255) * (lv - 1)) / (lv - 1) * 255; const p = pal(Math.round(Lm[j] * lv) / lv, hue); d[i] = (d[i] + p[0]) / 2; d[i + 1] = (d[i + 1] + p[1]) / 2; d[i + 2] = (d[i + 2] + p[2]) / 2; continue; }
+        else { const e = x > 0 && y > 0 && x < lw - 1 && y < lh - 1 ? Math.abs(Lm[j + 1] - Lm[j - 1]) + Math.abs(Lm[j + lw] - Lm[j - lw]) : 0; q = clamp(e * (3 + A.band[1] * 6), 0, 1); if (q < 0.08) { d[i + 3] = 0; continue; } }
+        const p = pal(q + t * 0.05, hue); d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255 * (ob === 'EDGES' ? q : 1); }
+      cLo.putImageData(img, 0, 0); c.drawImage(lo, 0, 0, w, h); return; }
     if (l.eng === 'KALEIDO') { // mirrors what has been drawn so far
       c.globalCompositeOperation = 'source-over';
       if (ob === 'MIRROR H') { c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(acc, 0, 0, w / 2, h, 0, 0, w / 2, h); c.restore(); c.drawImage(acc, 0, 0, w / 2, h, 0, 0, w / 2, h); return; }
@@ -2364,56 +2400,77 @@ class Component extends DCLogic {
         c.drawImage(acc, -cx, -cy); c.restore(); }
     }
   }
-  let frame = 0, last = 0, t0 = performance.now(), fpsN = 0, fpsT = 0, fps = 0, tr = null, nextAuto = 0;
-  function render(v, t, layersList) {
-    size();
-    // feedback: the last frame, zoomed / turned a little, fades by ECHO
-    cTmp.setTransform(1, 0, 0, 1, 0, 0); cTmp.globalCompositeOperation = 'source-over'; cTmp.globalAlpha = 1; cTmp.clearRect(0, 0, W, H);
-    cTmp.globalAlpha = v.echo * 0.94;   // a little extra fade so additive layers can't build up to white
-    cTmp.translate(W / 2, H / 2); cTmp.rotate(v.spin * 0.01); cTmp.scale(v.fzoom, v.fzoom); if (v.warp > 0.01) cTmp.transform(1, Math.sin(t) * v.warp * 0.01, Math.cos(t) * v.warp * 0.01, 1, 0, 0);
-    cTmp.drawImage(acc, -W / 2, -H / 2); cTmp.setTransform(1, 0, 0, 1, 0, 0); cTmp.globalAlpha = 1;
-    [acc, tmp] = [tmp, acc]; [cAcc, cTmp] = [cTmp, cAcc];
-    for (const [l, op] of layersList) { if (!l.on || op <= 0.001) continue;
-      cL.setTransform(1, 0, 0, 1, 0, 0); cL.globalCompositeOperation = 'source-over'; cL.globalAlpha = 1; cL.clearRect(0, 0, W, H);
+  let frame = 0, last = 0, t0 = performance.now(), fpsN = 0, fpsT = 0, fps = 0;
+  function render(v, t, layersList, sc) {
+    // feedback: the scene's last frame, zoomed / turned a little, fades by ECHO (a little extra so additive layers can't build up to white)
+    const cT = sc.cTmp; cT.setTransform(1, 0, 0, 1, 0, 0); cT.globalCompositeOperation = 'source-over'; cT.globalAlpha = 1; cT.clearRect(0, 0, W, H);
+    cT.globalAlpha = v.echo * 0.94; cT.translate(W / 2, H / 2); cT.rotate(v.spin * 0.01); cT.scale(v.fzoom, v.fzoom);
+    if (v.warp > 0.01) cT.transform(1, Math.sin(t) * v.warp * 0.01, Math.cos(t) * v.warp * 0.01, 1, 0, 0);
+    cT.drawImage(sc.acc, -W / 2, -H / 2); cT.setTransform(1, 0, 0, 1, 0, 0); cT.globalAlpha = 1;
+    [sc.acc, sc.tmp] = [sc.tmp, sc.acc]; [sc.cAcc, sc.cTmp] = [sc.cTmp, sc.cAcc];
+    acc = sc.acc; parts = sc.parts; tracers = sc.tracers; stars = sc.stars;
+    for (const [l, op0] of layersList) { const op = op0; if (!l.on || op <= 0.001) continue;
+      cL.setTransform(1, 0, 0, 1, 0, 0); cL.globalCompositeOperation = 'source-over'; cL.globalAlpha = 1; cL.filter = 'none'; cL.clearRect(0, 0, W, H);
       engine(cL, l, v, t, (v.hue + (l.hue || 0)) % 360);
-      cAcc.globalAlpha = op; cAcc.globalCompositeOperation = l.eng === 'KALEIDO' ? 'source-over' : BLENDS[l.blend] || 'source-over';   /* kaleido replaces what it mirrors */ cAcc.drawImage(lay, 0, 0); cAcc.globalAlpha = 1; cAcc.globalCompositeOperation = 'source-over'; }
+      // kaleido replaces what it mirrors; every other layer uses its blend mode
+      sc.cAcc.globalAlpha = op; sc.cAcc.globalCompositeOperation = l.eng === 'KALEIDO' ? 'source-over' : BLENDS[l.blend] || 'source-over';
+      sc.cAcc.drawImage(lay, 0, 0); sc.cAcc.globalAlpha = 1; sc.cAcc.globalCompositeOperation = 'source-over'; }
+    if (cam.video) { const l = { on: true, eng: 'CAMERA', obj: S.cam.fx, blend: S.cam.blend };
+      cL.setTransform(1, 0, 0, 1, 0, 0); cL.globalCompositeOperation = 'source-over'; cL.globalAlpha = 1; cL.clearRect(0, 0, W, H); engine(cL, l, v, t, v.hue % 360);
+      sc.cAcc.globalAlpha = S.cam.mix; sc.cAcc.globalCompositeOperation = BLENDS[S.cam.blend] || 'screen'; sc.cAcc.drawImage(lay, 0, 0); sc.cAcc.globalAlpha = 1; sc.cAcc.globalCompositeOperation = 'source-over'; }
+    sc.parts = parts;
   }
-  function present(canvas, v, cover) {
+  // list = [[scene, alpha, values], ...]: scenes are added on top of each other, so alphas that sum to 1 cross-fade
+  function present(canvas, list, cover) {
     if (!canvas) return; const r = canvas.getBoundingClientRect(); if (r.width < 4) return;
     const cw = Math.min(1920, Math.round(r.width * Math.min(2, window.devicePixelRatio || 1))), ch = Math.round(cw * r.height / r.width);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     const c = canvas.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.filter = 'none'; c.fillStyle = '#000'; c.fillRect(0, 0, cw, ch);
-    // fit the render (its aspect) inside the display, centred
     const k = (cover ? Math.max : Math.min)(cw / W, ch / H), dw = W * k, dh = H * k, ox = (cw - dw) / 2, oy = (ch - dh) / 2;
-    c.filter = 'saturate(' + v.sat.toFixed(2) + ') brightness(' + v.bright.toFixed(2) + ') contrast(' + v.contrast.toFixed(2) + ')' + (v.blur > 0.05 ? ' blur(' + (v.blur * k).toFixed(1) + 'px)' : '');
-    c.drawImage(acc, ox, oy, dw, dh);
-    if (v.glow > 0.02) { c.filter = 'blur(' + (6 * k).toFixed(1) + 'px) brightness(' + (1 + v.glow).toFixed(2) + ')'; c.globalCompositeOperation = 'lighter'; c.globalAlpha = v.glow; c.drawImage(acc, ox, oy, dw, dh); }
+    for (const [sc, a, v] of list) { if (a <= 0.002) continue;
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha = a;
+      c.filter = 'saturate(' + v.sat.toFixed(2) + ') brightness(' + v.bright.toFixed(2) + ') contrast(' + v.contrast.toFixed(2) + ')' + (v.blur > 0.05 ? ' blur(' + (v.blur * k).toFixed(1) + 'px)' : '');
+      c.drawImage(sc.acc, ox, oy, dw, dh);
+      if (v.glow > 0.02) { c.filter = 'blur(' + (6 * k).toFixed(1) + 'px) brightness(' + (1 + v.glow).toFixed(2) + ')'; c.globalAlpha = a * v.glow; c.drawImage(sc.acc, ox, oy, dw, dh); }
+      c.filter = 'none'; if (v.flash > 0.01) { c.globalAlpha = 1; c.fillStyle = 'rgba(255,255,255,' + (v.flash * 0.55 * a).toFixed(3) + ')'; c.fillRect(ox, oy, dw, dh); } }
     c.filter = 'none'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-    if (v.flash > 0.01) { c.fillStyle = 'rgba(255,255,255,' + (v.flash * 0.55).toFixed(3) + ')'; c.fillRect(ox, oy, dw, dh); }
   }
 
-  // ---- transitions + automatic preset switching
+  // ---- changing visuals: FADE = the new visual fades in (FADE IN) while the old one keeps running and fades out (FADE OUT);
+  // MORPH = one visual whose settings glide to the new ones; ZOOM = fade with a zoom push; CUT = at once
   const numBlend = (a, b, k) => { const o = {}; for (const d of DEST) o[d[0]] = lerp(a[d[0]], b[d[0]], k); return o; };
-  function loadPreset(p, how) {
-    const mode = how || 'CUT';
-    if (mode !== 'CUT' && S.tl.dur > 0.05) tr = { from: clone(S.cur), t0: performance.now() / 1000, dur: S.tl.dur, mode: mode === 'RANDOM' ? ['CROSSFADE', 'MORPH', 'ZOOM'][Math.floor(Math.random() * 3)] : mode };
-    S.cur = clone(p); modState.length = 0; save(); ui.refresh && ui.refresh();
+  const smooth = (k) => k * k * (3 - 2 * k);
+  function loadPreset(p, how, auto) {
+    let mode = how || 'CUT'; if (mode === 'RANDOM') mode = pick(['FADE', 'MORPH', 'ZOOM']); if (mode === 'CROSSFADE') mode = 'FADE';
+    const fin = S.tl.fin, fout = S.tl.fout, now = performance.now() / 1000;
+    if (tr) recycle(tr.sc);
+    if (mode === 'CUT' || (fin < 0.02 && fout < 0.02)) tr = null;
+    else if (mode === 'MORPH') tr = { mode, from: clone(S.cur), t0: now, fin: Math.max(0.05, fin) };
+    else { tr = { mode, from: S.cur, sc: scA, t0: now, fin, fout }; scA = getScene(); }
+    S.cur = clone(p); if (!tr || !tr.sc) scA.ms = []; modState = scA.ms;
+    if (auto) ui.dirty = true; else { save(); ui.refresh && ui.refresh(); }
   }
   const playlist = () => FACTORY.concat(S.user);
+  // tempo-synced changes: locked to the DAW's beat position while it plays, else to its tempo, the detected BPM or 120
+  const DIVS = { '1/32T': 1 / 12, '1/32': 1 / 8, '1/16T': 1 / 6, '1/16': 1 / 4, '1/8T': 1 / 3, '1/8': 1 / 2, '1/4T': 2 / 3, '1/4': 1, '1/2': 2, '1 BAR': 4, '2 BARS': 8, '4 BARS': 16, '8 BARS': 32, '16 BARS': 64 };
+  const beatPos = (t) => { const h = A.host; if (h && h.playing && h.bpm > 0) return h.ppq + ((performance.now() - h.at) / 1000) * h.bpm / 60;
+    return (t * ((h && h.bpm) || A.bpm || 120)) / 60; };
+  let lastStep = null;
   function autoStep(t) {
-    if (!S.tl.auto) return; if (!nextAuto) nextAuto = beatCount + S.tl.every;
-    const due = A.bpm ? beatCount >= nextAuto : t * 2 >= nextAuto + (A.bpmT0 || 0); // no beats: count half seconds
-    if (!due) return; nextAuto = beatCount + S.tl.every; if (!A.bpm) A.bpmT0 = t * 2 - beatCount;
+    if (!S.tl.auto) { lastStep = null; return; }
+    const step = Math.floor(beatPos(t) / (DIVS[S.tl.every] || 16) + 1e-6);
+    if (lastStep === null || step < lastStep) { lastStep = step; return; } if (step === lastStep) return; lastStep = step;
     if (Math.random() > S.tl.prob) return;
-    const list = playlist(), i = list.findIndex((p) => p.name === S.cur.name), n = S.tl.order === 'RANDOM' ? Math.floor(Math.random() * list.length) : (i + 1) % list.length;
-    loadPreset(list[n], S.tl.mode);
+    const list = playlist(), i = list.findIndex((p) => p.name === S.cur.name);
+    loadPreset(S.tl.order === 'GENERATE' ? generate() : list[S.tl.order === 'RANDOM' ? Math.floor(Math.random() * list.length) : (i + 1) % list.length], S.tl.mode, true);
   }
+  const randomNow = () => loadPreset(generate(), S.tl.mode === 'CUT' ? 'CUT' : S.tl.mode);
   // ---- preset generator / mutation / A-B morph
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   function generate() {
     const base = base0(); for (const d of DEST) if (!['flash', 'burst', 'x', 'y'].includes(d[0])) base[d[0]] = lerp(d[2], d[3], 0.25 + Math.random() * 0.5);
     base.zoom = 1; base.rot = 0; base.echo = 0.5 + Math.random() * 0.35; base.fzoom = 0.99 + Math.random() * 0.05; base.bright = 1; base.contrast = 1 + Math.random() * 0.3; base.blur = 0;
-    const nL = 1 + Math.floor(Math.random() * 3), layers = []; for (let i = 0; i < nL; i++) { const e = i === 0 ? pick(['FRACTAL', 'GEOMETRIC', 'FLUID', 'WAVEFORM']) : pick(ENGS); layers.push(L(e, pick(ENG[e]), i === 0 ? 1 : 0.5 + Math.random() * 0.5, i === 0 ? 'ALPHA' : pick(['ADD', 'SCREEN', 'ADD', 'DIFF']), Math.round(Math.random() * 360))); }
+    const nL = 1 + Math.floor(Math.random() * 3), layers = []; for (let i = 0; i < nL; i++) { const e = i === 0 ? pick(['FRACTAL', 'GEOMETRIC', 'FLUID', 'WAVEFORM']) : pick(ENGS.filter((x) => x !== 'CAMERA')); layers.push(L(e, pick(ENG[e]), i === 0 ? 1 : 0.5 + Math.random() * 0.5, i === 0 ? 'ALPHA' : pick(['ADD', 'SCREEN', 'ADD', 'DIFF']), Math.round(Math.random() * 360))); }
     const pairs = [['BASS', 'zoom'], ['BEAT', 'flash'], ['ONSET', 'burst'], ['MID', 'spin'], ['BRILL', 'glow'], ['RMS', 'size'], ['WIDTH', 'spread'], ['CENTROID', 'hue'], ['SUB', 'warp'], ['LOUD', 'speed']];
     const mods = []; for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) { const pr = pick(pairs); mods.push(M(pr[0], pr[1], +(0.2 + Math.random() * 0.6).toFixed(2), { curve: pick(CURVES), rel: 80 + Math.round(Math.random() * 500) })); }
     return { name: 'GEN ' + Math.floor(Math.random() * 9000 + 1000), base, layers, mods, eq: '' };
@@ -2423,8 +2480,20 @@ class Component extends DCLogic {
     q.name = p.name.replace(/ \*+$/, '') + ' *'; return q; }
   let AB = { a: null, b: null, k: 0 };
 
+  // ---- camera input (WebView permission prompt on first use)
+  const cam = { video: null, stream: null, err: '', devs: [] };
+  function camStop() { if (cam.stream) cam.stream.getTracks().forEach((k) => k.stop()); cam.stream = null; cam.video = null; }
+  async function camStart() {
+    cam.err = '';
+    try { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('not available in this window');
+      camStop(); const id = S.cam.dev, size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+      cam.stream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, ...size } : size, audio: false });
+      const vd = document.createElement('video'); vd.muted = true; vd.playsInline = true; vd.srcObject = cam.stream; await vd.play(); cam.video = vd;
+      cam.devs = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'videoinput');
+    } catch (e) { camStop(); cam.err = ((e && e.name) || 'error') + (e && e.message ? ': ' + e.message : ''); }
+    save(); ui.refresh(); }
   // ---- main loop
-  let playing = true, fsEl = null;
+  let playing = true, fsEl = null, lastRefresh = 0;
   function tick(now) {
     requestAnimationFrame(tick);
     const comp = window.__dc; if (!comp) return;
@@ -2435,18 +2504,23 @@ class Component extends DCLogic {
     const dt = clamp((now - (last || now)) / 1000, 0, 0.1); last = now; const t = (now - t0) / 1000;
     fpsN++; if (now - fpsT > 1000) { fps = fpsN; fpsN = 0; fpsT = now; }
     analyse(t, dt, comp);
+    if (ui.dirty && !ui.dragging && now - lastRefresh > 1500) { ui.dirty = false; lastRefresh = now; save(); ui.refresh(); }
     if (!off && playing) {
-      autoStep(t);
-      let cur = S.cur, layersList = cur.layers.map((l) => [l, l.op]), base = cur.base;
+      size(); autoStep(t);
+      const tn = performance.now() / 1000, cur = S.cur, list = [];
+      let layersList = cur.layers.map((l) => [l, l.op]), base = cur.base;
       if (AB.a && AB.b && AB.k > 0) { base = numBlend(AB.a.base, AB.b.base, AB.k); layersList = AB.a.layers.map((l) => [l, l.op * (1 - AB.k)]).concat(AB.b.layers.map((l) => [l, l.op * AB.k])); }
-      if (tr) { const k = clamp((t - (tr.t0 - t0 / 1000)) / tr.dur, 0, 1), kk = k * k * (3 - 2 * k);
-        if (k >= 1) tr = null; else { base = numBlend(tr.from.base, base, tr.mode === 'CROSSFADE' ? (kk > 0.5 ? 1 : 0) : kk);
-          layersList = tr.from.layers.map((l) => [l, l.op * (1 - kk)]).concat(layersList.map(([l, o]) => [l, o * kk]));
-          if (tr.mode === 'ZOOM') base = { ...base, zoom: clamp(base.zoom * (1 + Math.sin(kk * Math.PI) * 0.8), 0.5, 2) }; } }
-      let v = modulate(base, cur.mods, t, dt); v = runEq(v, t, frame); ui.v = v;
-      render(v, t, layersList); frame++;
-      if (host && host.shadowRoot) present(host.shadowRoot.querySelector('canvas.scr'), v, ui.mode !== 'full');
-      if (fsEl) present(fsEl.querySelector('canvas'), v, true);
+      if (tr && tr.mode === 'MORPH') { const k = clamp((tn - tr.t0) / tr.fin, 0, 1), kk = smooth(k);
+        if (k >= 1) tr = null; else { base = numBlend(tr.from.base, base, kk); layersList = tr.from.layers.map((l) => [l, l.op * (1 - kk)]).concat(layersList.map(([l, o]) => [l, o * kk])); } }
+      let v = modulate(base, cur.mods, t, dt, scA.ms); v = runEq(v, t, frame); ui.v = v;
+      let aNew = 1;
+      if (tr && tr.sc) { const e = tn - tr.t0, ki = tr.fin > 0.02 ? clamp(e / tr.fin, 0, 1) : 1, ko = tr.fout > 0.02 ? clamp(e / tr.fout, 0, 1) : 1;
+        if (ki >= 1 && ko >= 1) { recycle(tr.sc); tr = null; }
+        else { const vo = modulate(tr.from.base, tr.from.mods, t, dt, tr.sc.ms); render(vo, t, tr.from.layers.map((l) => [l, l.op]), tr.sc); list.push([tr.sc, 1 - smooth(ko), vo]);
+          aNew = smooth(ki); ui.fade = [ki, ko]; if (tr.mode === 'ZOOM') v = { ...v, zoom: clamp(v.zoom * (1 + (1 - aNew) * 0.8), 0.5, 2) }; } }
+      render(v, t, layersList, scA); list.push([scA, aNew, v]); frame++;
+      if (host && host.shadowRoot) present(host.shadowRoot.querySelector('canvas.scr'), list, ui.mode !== 'full');
+      if (fsEl) present(fsEl.querySelector('canvas'), list, true);
     }
     if (host && host.shadowRoot) ui.live(host.shadowRoot, off);
   }
@@ -2480,9 +2554,9 @@ class Component extends DCLogic {
   const ui = { v: base0() };
   // generic drag control: el gets value via get(), writes via set(), range lo..hi
   function drag(el, get, set, lo, hi, after) {
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); const y0 = e.clientY, v0 = get();
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); ui.dragging = true; const y0 = e.clientY, v0 = get();
       const mv = (ev) => { const k = (ev.shiftKey ? 0.2 : 1) * (y0 - ev.clientY) / 160; set(clamp(v0 + k * (hi - lo), lo, hi)); after && after(); };
-      const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); save(); };
+      const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); ui.dragging = false; save(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); });
     el.addEventListener('dblclick', () => { el.__reset && el.__reset(); after && after(); save(); });
   }
@@ -2504,16 +2578,23 @@ class Component extends DCLogic {
     if (mode === 'compact') {
       const r = el('<div class="row" style="align-items:center"></div>'); box.appendChild(r);
       r.appendChild(el('<div class="scrw" style="flex:1;height:' + scrH + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span></div>'));
-      const side = el('<div class="col" style="width:150px"><span class="lbl">DISPLAY</span></div>'); r.appendChild(side);
-      side.appendChild(B('▣ WINDOW', !fsEl, () => ui.fs(false))); side.appendChild(B('⛶ FULL SCREEN', !!fsEl, () => ui.fs(true)));
-      side.appendChild(el('<span class="note">FULL SCREEN fills the plugin window. Esc or click to come back.</span>'));
+      const side = el('<div class="col" style="width:236px"></div>'); r.appendChild(side);
+      const d1 = el('<div style="display:flex;gap:4px"></div>'); side.appendChild(el('<span class="lbl">DISPLAY</span>')); side.appendChild(d1);
+      d1.appendChild(B('▣ WINDOW', !fsEl, () => ui.fs(false))); d1.appendChild(B('⛶ FULL SCREEN', !!fsEl, () => ui.fs(true)));
+      side.appendChild(B('⚄ RANDOM', false, randomNow));
+      side.appendChild(el('<span class="lbl">CHANGE ON THE BEAT</span>'));
+      const d2 = el('<div style="display:flex;gap:4px;align-items:center"></div>'); side.appendChild(d2);
+      d2.appendChild(B(S.tl.auto ? 'AUTO ON' : 'AUTO OFF', S.tl.auto, () => { S.tl.auto = !S.tl.auto; save(); ui.build(host, mode); })); d2.appendChild(sel(Object.keys(DIVS), S.tl.every, (x) => (S.tl.every = x)));
+      const kn = el('<div style="display:flex;gap:2px"></div>'); side.appendChild(kn);
+      knob(kn, 'FADE IN', () => S.tl.fin, (x) => (S.tl.fin = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
+      knob(kn, 'FADE OUT', () => S.tl.fout, (x) => (S.tl.fout = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
       return; }
     // FULL
     const top = el('<div class="tabs"></div>'); box.appendChild(top);
     for (const t of ['AUDIO', 'VISUALS', 'MODULATION', 'EQUATIONS', 'TIMELINE', 'PRESETS']) top.appendChild(B(t, S.tab === t, () => { S.tab = t; save(); ui.build(host, mode); }));
     top.appendChild(el('<span style="flex:1"></span>'));
     top.appendChild(B('▶ PLAY', playing, () => { playing = true; ui.build(host, mode); })); top.appendChild(B('■ STOP', !playing, () => { playing = false; ui.build(host, mode); }));
-    top.appendChild(B('⚄ RANDOM', false, () => loadPreset(generate(), S.tl.mode)));
+    top.appendChild(B('⚄ RANDOM', false, randomNow));
     top.appendChild(el('<span class="stat" style="color:#7CFF6B;font-weight:800;font-size:12px;letter-spacing:.08em;margin-left:6px;min-width:190px"></span>'));
     const r1 = el('<div class="row"></div>'); box.appendChild(r1);
     const left = el('<div class="col" style="width:520px;flex:none"></div>'); r1.appendChild(left);
@@ -2557,6 +2638,15 @@ class Component extends DCLogic {
         const hu = el('<span class="num"></span>'), uh = () => (hu.textContent = Math.round(l.hue) + '°'); drag(hu, () => l.hue, (x) => (l.hue = x), 0, 360, uh); uh(); td(hu);
         const x = el('<span class="chk">✕</span>'); x.onclick = () => { c.layers.splice(i, 1); save(); ui.build(host, mode); }; td(c.layers.length > 1 ? x : ''); });
       if (c.layers.length < 4) { const tr = el('<tr><td colspan="8" style="text-align:left"><span class="chk">+ add layer</span></td></tr>'); tr.querySelector('.chk').onclick = () => { c.layers.push(L('WAVEFORM', 'RING', 0.8, 'ADD')); save(); ui.build(host, mode); }; T.appendChild(tr); }
+      const cg = el('<div style="margin-top:6px"><div class="sec">CAMERA · mixed over every look (effects react to DETAIL, WARP and the bass; a look can also have its own CAMERA layer)</div><div class="row" style="align-items:flex-end;flex-wrap:wrap"></div></div>'); t.appendChild(cg); const cr = cg.lastChild;
+      const cc = el('<div class="col"><span class="lbl">CAMERA</span><div style="display:flex;gap:4px;align-items:center"></div></div>'); cr.appendChild(cc);
+      cc.lastChild.appendChild(B(cam.video ? 'CAMERA ON' : 'CAMERA OFF', !!cam.video, () => { if (cam.video) { camStop(); ui.build(host, mode); } else camStart(); }));
+      if (cam.devs.length > 1) cc.lastChild.appendChild(sel(cam.devs.map((x, i) => x.label || 'CAMERA ' + (i + 1)), (cam.devs.find((x) => x.deviceId === S.cam.dev) || {}).label || '', (lab) => { const dv = cam.devs.find((x, i) => (x.label || 'CAMERA ' + (i + 1)) === lab); S.cam.dev = dv ? dv.deviceId : ''; camStart(); }));
+      cc.appendChild(el('<span class="note">' + (cam.err ? '✕ ' + cam.err : cam.video ? 'live ' + cam.video.videoWidth + '×' + cam.video.videoHeight : 'off') + '</span>'));
+      const ck = el('<div style="display:flex"></div>'); cr.appendChild(ck); knob(ck, 'CAMERA MIX', () => S.cam.mix, (x) => (S.cam.mix = x), 0, 1, (x) => Math.round(x * 100) + ' %', 1);
+      const ce = el('<div class="col"><span class="lbl">EFFECT</span><div style="display:flex;flex-wrap:wrap;gap:3px"></div></div>'); cr.appendChild(ce);
+      for (const o of ENG.CAMERA) ce.lastChild.appendChild(B(o, S.cam.fx === o, () => { S.cam.fx = o; save(); ui.build(host, mode); }));
+      const cb = el('<div class="col"><span class="lbl">MIX MODE</span></div>'); cr.appendChild(cb); cb.appendChild(sel(Object.keys(BLENDS), S.cam.blend, (x) => (S.cam.blend = x)));
       t.appendChild(el('<div class="sec" style="margin-top:6px">VISUAL CONTROLS · base values (modulation and equations move them from here)</div>'));
       const kr = el('<div class="kr"></div>'); t.appendChild(kr); ui.knobs = [];
       for (const d of DEST) ui.knobs.push(knob(kr, d[1], () => c.base[d[0]], (x) => (c.base[d[0]] = d[5] === 0 ? Math.round(x) : x), d[2], d[3], (x) => fmt(x, d[5]), d[4])); },
@@ -2584,16 +2674,19 @@ class Component extends DCLogic {
       const side = el('<div class="col" style="width:330px"></div>'); r.appendChild(side);
       side.appendChild(B('EQUATIONS ' + (S.eqOn ? 'ON' : 'OFF'), S.eqOn, () => { S.eqOn = !S.eqOn; save(); ui.build(host, mode); }));
       side.appendChild(el('<div class="note">Write <b>name = expression;</b> one per line. Read and write: ' + DEST.map((d) => d[0]).join(', ') + '. Read: time, frame, bass, sub, mid, treb, rms, beat, onset, bpm, width. Own variables (q1, q2 …) keep their value. Functions: sin cos tan abs min max pow sqrt floor ceil exp log atan2 sign clamp rand if(c,a,b). Operators: + - * / % &lt; &gt; == != &amp;&amp; || ! and c ? a : b.</div>')); },
-    TIMELINE(t, host, mode) { const tl = S.tl;
-      t.innerHTML = '<div class="sec">TIMELINE · TRANSITIONS · AUTOMATIC PRESET SWITCHING</div>';
+    TIMELINE(t, host, mode) { const tl = S.tl, rb = () => { save(); ui.build(host, mode); };
+      t.innerHTML = '<div class="sec">TIMELINE · FADES · CHANGES LOCKED TO THE TEMPO</div>';
       const r = el('<div class="row" style="align-items:flex-end;flex-wrap:wrap"></div>'); t.appendChild(r);
-      const c1 = el('<div class="col"><span class="lbl">AUTO SWITCH</span></div>'); r.appendChild(c1); c1.appendChild(B(tl.auto ? 'ON' : 'OFF', tl.auto, () => { tl.auto = !tl.auto; nextAuto = 0; save(); ui.build(host, mode); }));
-      const c2 = el('<div class="col"><span class="lbl">EVERY (BEATS)</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(c2); for (const n of [4, 8, 16, 32, 64]) c2.lastChild.appendChild(B(String(n), tl.every === n, () => { tl.every = n; nextAuto = 0; save(); ui.build(host, mode); }));
-      const c3 = el('<div class="col"><span class="lbl">TRANSITION</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(c3); for (const n of ['CUT', 'CROSSFADE', 'MORPH', 'ZOOM', 'RANDOM']) c3.lastChild.appendChild(B(n, tl.mode === n, () => { tl.mode = n; save(); ui.build(host, mode); }));
-      const c4 = el('<div class="col"><span class="lbl">ORDER</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(c4); for (const n of ['NEXT', 'RANDOM']) c4.lastChild.appendChild(B(n, tl.order === n, () => { tl.order = n; save(); ui.build(host, mode); }));
+      const c1 = el('<div class="col"><span class="lbl">AUTO CHANGE</span></div>'); r.appendChild(c1); c1.appendChild(B(tl.auto ? 'ON' : 'OFF', tl.auto, () => { tl.auto = !tl.auto; rb(); }));
+      const c2 = el('<div class="col"><span class="lbl">EVERY</span><div style="display:grid;grid-template-columns:repeat(7,auto);gap:3px"></div></div>'); r.appendChild(c2);
+      for (const n of Object.keys(DIVS)) c2.lastChild.appendChild(B(n, tl.every === n, () => { tl.every = n; rb(); }));
+      const c3 = el('<div class="col"><span class="lbl">CHANGE BY</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(c3); for (const n of ['FADE', 'MORPH', 'ZOOM', 'CUT', 'RANDOM']) c3.lastChild.appendChild(B(n, tl.mode === n, () => { tl.mode = n; rb(); }));
+      const c4 = el('<div class="col"><span class="lbl">NEXT LOOK</span><div style="display:flex;gap:3px"></div></div>'); r.appendChild(c4); for (const n of ['NEXT', 'RANDOM', 'GENERATE']) c4.lastChild.appendChild(B(n, tl.order === n, () => { tl.order = n; rb(); }));
       const kn = el('<div style="display:flex;gap:2px"></div>'); r.appendChild(kn);
-      knob(kn, 'DURATION', () => tl.dur, (x) => (tl.dur = x), 0.1, 8, (x) => x.toFixed(1) + ' s', 2); knob(kn, 'PROBABILITY', () => tl.prob, (x) => (tl.prob = x), 0, 1, (x) => Math.round(x * 100) + ' %', 1);
-      t.appendChild(el('<div class="note" style="margin-top:4px">Beats come from the beat detector (BPM shown above). With no beats it counts half seconds. The playlist is the factory presets plus your saved ones.</div>')); },
+      knob(kn, 'FADE IN', () => tl.fin, (x) => (tl.fin = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
+      knob(kn, 'FADE OUT', () => tl.fout, (x) => (tl.fout = x), 0, 10, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
+      knob(kn, 'PROBABILITY', () => tl.prob, (x) => (tl.prob = x), 0, 1, (x) => Math.round(x * 100) + ' %', 1);
+      t.appendChild(el('<div class="note" style="margin-top:4px">FADE: the new look fades in over FADE IN while the old one keeps moving and fades out over FADE OUT (MORPH glides one look into the next over FADE IN). Changes follow the DAW: on its beat grid while it plays, else its tempo, else the detected BPM, else 120. For fast changes (1/16, 1/32, triplets) turn the fades down. NEXT LOOK = next preset, a random preset, or a newly generated look.</div>')); },
     PRESETS(t, host, mode) {
       t.innerHTML = '<div class="sec">PRESETS · GENERATOR · A/B MORPH</div>';
       const r = el('<div class="row" style="flex-wrap:wrap"></div>'); t.appendChild(r);
@@ -2602,7 +2695,7 @@ class Component extends DCLogic {
       S.user.forEach((p, i) => { const b = B((S.fav.includes(p.name) ? '★ ' : '') + p.name, S.cur.name === p.name, () => loadPreset(p, S.tl.mode)); b.oncontextmenu = (e) => { e.preventDefault(); S.user.splice(i, 1); save(); ui.build(host, mode); }; f.querySelector('.us').appendChild(b); });
       if (!S.user.length) f.querySelector('.us').appendChild(el('<span class="note">none yet: SAVE stores the current look (right-click a saved one to delete it)</span>'));
       const g = el('<div class="col" style="width:300px"><span class="lbl">GENERATE · MUTATE · SAVE</span><div style="display:flex;flex-wrap:wrap;gap:3px"></div></div>'); r.appendChild(g);
-      const gb = g.lastChild; gb.appendChild(B('⚄ GENERATE', false, () => loadPreset(generate(), S.tl.mode))); gb.appendChild(B('MUTATE', false, () => loadPreset(mutate(S.cur, ui.mut || 0.3), 'MORPH')));
+      const gb = g.lastChild; gb.appendChild(B('⚄ GENERATE', false, randomNow)); gb.appendChild(B('MUTATE', false, () => loadPreset(mutate(S.cur, ui.mut || 0.3), 'MORPH')));
       gb.appendChild(B('SAVE', false, () => { const p = clone(S.cur); if (/^GEN |\*$/.test(p.name) || FACTORY.some((q) => q.name === p.name)) p.name = 'MY LOOK ' + (S.user.length + 1); S.user.push(p); S.cur.name = p.name; save(); ui.build(host, mode); }));
       gb.appendChild(B('★ FAVOURITE', S.fav.includes(S.cur.name), () => { const i = S.fav.indexOf(S.cur.name); if (i >= 0) S.fav.splice(i, 1); else S.fav.push(S.cur.name); save(); ui.build(host, mode); }));
       const gk = el('<div style="display:flex;gap:2px"></div>'); g.appendChild(gk); knob(gk, 'MUTATE AMT', () => ui.mut || 0.3, (x) => (ui.mut = x), 0, 1, (x) => Math.round(x * 100) + ' %', 0.3);
@@ -2614,18 +2707,18 @@ class Component extends DCLogic {
   };
   ui.refresh = () => { const host = document.querySelector('tf-vis'); if (host && host.__mode === 'full') ui.build(host, 'full'); };
   ui.fs = (on) => {
-    if (on && !fsEl) { fsEl = el('<div style="position:fixed;inset:0;z-index:99999;background:#000;cursor:pointer"><canvas style="width:100%;height:100%;display:block"></canvas><span style="position:absolute;right:14px;top:10px;color:#FFB43A;font:800 13px \'Barlow Condensed\',sans-serif;letter-spacing:.1em;opacity:.7">VISUAL · ESC / CLICK TO RETURN</span></div>');
+    if (on && !fsEl) { fsEl = el('<div style="position:fixed;inset:0;z-index:99999;background:#000;cursor:pointer"><canvas style="width:100%;height:100%;display:block"></canvas><span style="position:absolute;right:14px;top:10px;color:#FFB43A;font:800 13px \'Barlow Condensed\',sans-serif;letter-spacing:.1em;opacity:.7">VISUAL · R = RANDOM · ESC / CLICK TO RETURN</span></div>');
       fsEl.onclick = () => ui.fs(false); document.body.appendChild(fsEl); try { fsEl.requestFullscreen && fsEl.requestFullscreen().catch(() => {}); } catch (e) { /* not allowed here: the overlay still fills the window */ } }
     else if (!on && fsEl) { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* ignore */ } fsEl.remove(); fsEl = null; }
     const host = document.querySelector('tf-vis'); if (host) ui.build(host, host.__mode);
   };
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fsEl) ui.fs(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fsEl) ui.fs(false); else if (fsEl && (e.key === 'r' || e.key === 'R')) randomNow(); });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fsEl) ui.fs(false); });
   // live parts: meters, readouts, HUD, routing activity
   ui.live = function (root, off) {
     const hud = root.querySelector('.hud'), hr = root.querySelector('.hudr');
     if (hud) hud.textContent = off ? 'VISUAL · OFF' : S.cur.name + (tr ? ' ▸ ' + tr.mode : '') + (AB.a && AB.b && AB.k > 0 ? ' · A↔B ' + Math.round(AB.k * 100) + ' %' : '') + (playing ? '' : ' · STOPPED');
-    if (hr) hr.textContent = (A.bpm ? 'BPM ' + A.bpm : 'BPM —') + ' · ' + (A.beat > 0.5 ? 'BEAT ●' : 'BEAT ○') + ' · ' + fps + ' FPS';
+    if (hr) hr.textContent = (A.host && A.host.bpm > 0 ? 'DAW ' + Math.round(A.host.bpm * 10) / 10 + (A.host.playing ? ' ▶' : '') : A.bpm ? 'BPM ' + A.bpm : 'BPM —') + ' · ' + (A.beat > 0.5 ? 'BEAT ●' : 'BEAT ○') + ' · ' + fps + ' FPS';
     const stat = root.querySelector('.stat'); if (stat) stat.textContent = (A.live ? 'AUDIO SYNC' : A.demo ? 'DEMO SIGNAL' : 'NO AUDIO') + ' · ' + W + '×' + H + ' · ' + fps + ' FPS';
     const bars = root.querySelector('svg.bars'); if (bars) { let s = ''; for (let i = 0; i < 7; i++) { const x = 4 + i * 62, h = A.band[i] * 70, th = S.bands[i].thr; s += '<rect x="' + x + '" y="' + (80 - h).toFixed(1) + '" width="54" height="' + h.toFixed(1) + '" fill="' + (i === S.band ? '#FFB43A' : '#7CFF6B') + '"/><line x1="' + x + '" x2="' + (x + 54) + '" y1="' + (80 - th * 70).toFixed(1) + '" y2="' + (80 - th * 70).toFixed(1) + '" stroke="#FF4FA0" stroke-width="1.5" stroke-dasharray="4 3"/><text x="' + (x + 27) + '" y="89" text-anchor="middle" fill="#9A937F" font-size="9" font-weight="800">' + BANDS[i] + '</text>'; } bars.innerHTML = s; }
     if (ui.featEls && root.querySelector('.feat')) { const F = ui.featEls, p = (x) => Math.round(x * 100); F.RMS.textContent = p(A.rms); F.PEAK.textContent = p(A.peak); F.BEAT.textContent = A.beat > 0.5 ? '●' : '○'; F.BPM.textContent = A.bpm || '—';
@@ -2644,7 +2737,7 @@ class Component extends DCLogic {
         s += '<rect x="' + x + '" y="' + y + '" width="140" height="' + h + '" rx="3" fill="#13230F" stroke="' + cl + '" stroke-width="1.4"/>' + (a ? '<rect x="' + x + '" y="' + (y + h - 3) + '" width="' + (140 * a).toFixed(1) + '" height="3" fill="' + cl + '"/>' : '') +
           '<text x="' + (x + 7) + '" y="' + (y + h / 2 + 4) + '" fill="' + cl + '" font-family="Barlow Condensed" font-weight="800" font-size="' + (h < 18 ? 10 : 12) + '">' + tt + '</text>'; return [x, y + h / 2]; }); };
     const srcs = SRC.filter((x) => x !== 'RANDOM' && x !== 'LFO');
-    const I = colm(8, 'I/O IN', ['AUDIO OUT L / R'], '#C9C2AE');
+    const I = colm(8, 'I/O IN', ['AUDIO OUT L / R'].concat(cam.video ? ['CAMERA'] : []), '#C9C2AE');
     const Aa = colm(205, 'ANALYSIS', srcs, '#7CFF6B', (i) => srcVal(srcs[i]));
     const Mm = colm(415, 'MOD MATRIX', c.mods.map((m, i) => (i + 1) + ' ' + m.src + ' → ' + DI[m.dst][1]), '#FFB43A', (i) => Math.abs((modState[i] && modState[i].out) || 0));
     const used = [...new Set(c.layers.map((l) => l.eng))]; const E = colm(625, 'ENGINES', used, '#36C5F0');

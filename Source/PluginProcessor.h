@@ -44,6 +44,9 @@ public:
     juce::StringArray getFxOrder() const;
     // Output analysis for the rack's VISUAL device (read by the editor timer).
     tofalos::AudioAnalyser analyser;
+    // host tempo / beat position / transport for the VISUAL device's tempo-synced changes
+    std::atomic<double> hostBpm { 0.0 }, hostPpq { 0.0 };
+    std::atomic<bool> hostPlaying { false };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();

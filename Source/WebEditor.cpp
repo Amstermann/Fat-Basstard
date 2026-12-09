@@ -139,8 +139,9 @@ void TofalosWebEditor::timerCallback() {
         }
     }
     if (any) web->emitEventIfBrowserIsVisible("params", juce::var(o.get()));
-    // live output analysis for the VISUAL device: 7 bands, RMS L/R, peak, width, correlation, zero crossings
+    // live output analysis for the VISUAL device: 7 bands, RMS L/R, peak, width, correlation, zero crossings, host tempo
     juce::Array<juce::var> a;
     for (const auto& x : proc.analyser.out) a.add(x.load(std::memory_order_relaxed));
+    a.add(proc.hostBpm.load()); a.add(proc.hostPpq.load()); a.add(proc.hostPlaying.load() ? 1 : 0);   // 13 tempo, 14 beat position, 15 playing
     web->emitEventIfBrowserIsVisible("audio", juce::var(a));
 }

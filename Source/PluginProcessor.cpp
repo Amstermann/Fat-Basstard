@@ -69,6 +69,7 @@ void TofalosProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             playing = pos->getIsPlaying();
         }
     engine.setTempo(bpm);
+    hostBpm = bpm; hostPpq = ppq; hostPlaying = playing;
     fx.setTransport(bpm, playing, ppq);
 
     buffer.clear();
