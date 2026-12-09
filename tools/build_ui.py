@@ -74,12 +74,16 @@ if RACK:
         '<sc-for list="{{m2.jacks}}" as="j"><div style="{{j.plate}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">'
         '<circle cx="12" cy="12" r="10" fill="#3A3833" stroke="{{j.ring}}" stroke-width="2.5"></circle><circle cx="12" cy="12" r="4.5" fill="#000"></circle></svg>'
         '<span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #C9C2AE">{{j.lbl}}</span></div></sc-for></div></sc-if>\n<div style="{{m2.body}}">')
+    xy = re.search(r'(<sc-if value="\{\{m2\.full\}\}" hint-placeholder-val="\{\{ true \}\}">\n)(<button class="tf-btn" onClick="\{\{p\.cycX\}\}".*?</button>\n<button class="tf-btn" onClick="\{\{p\.cycY\}\}".*?</button>\n)', xdc)
+    assert xy, 'rack patch target missing: X/Y assign buttons'
+    xdc = xdc[:xy.start()] + xy.group(2) + xy.group(1) + xdc[xy.end():]
     xdc = sub1(xdc, 'flex-direction: column; gap: 14px; flex: 0 0 auto">\n<sc-for list="{{m.mods}}"', 'flex-direction: column; gap: 14px; flex: {{m.sf}}">\n<sc-for list="{{m.mods}}"')
 script = re.search(r'<script type="text/x-dc" data-dc-script[^>]*>(.*?)</script>', src, re.S).group(1)
 # windows share each row's spare width, so every row reaches the right edge (no dark gap at the end of a row)
 script = script.replace("'0 0 auto'", "'1 1 auto'").replace("'1 1 0'", "'1 1 auto'")
 if RACK:
     script = sub1(script, 'nPads = st.xyExp ? 6 : 2,', 'nPads = st.xyExp ? 6 : 4,')   # 4 X/Y pads in the rack
+    script = sub1(script, 'sz: st.xyExp ? 128 : 190, boxW: (st.xyExp ? 128 : 190)', 'sz: st.xyExp ? 128 : 232, boxW: (st.xyExp ? 128 : 232)')   # bigger pads
     script = sub1(script, "this.state.xyExp ? '6 PADS' : '2 PADS'", "this.state.xyExp ? '6 PADS' : '4 PADS'")
     script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
     script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { ctl, faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
@@ -95,7 +99,7 @@ faces = ''.join(
 RACK_CSS = '''
 [data-rk="KEY · SCALE"] > div:nth-child(2) > div:first-child{zoom:2}
 [data-rk="ARPEGGIATOR"] > div:nth-child(2) > div[style*="background:"]{zoom:1.12;order:1}
-[data-rk="GRAPHIC EQ"] > div:nth-child(2) > div:has(svg){zoom:1.7}
+[data-rk="GRAPHIC EQ"] > div:nth-child(2) > div:has(svg){zoom:1.5}
 [data-rk="FX X/Y PADS"] > div:nth-child(2) > div:first-child{max-width:none !important;flex-wrap:nowrap !important}
 ''' if RACK else ''
 page = f'''<!doctype html>

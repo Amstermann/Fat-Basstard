@@ -661,7 +661,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 <sc-if value="{{m2.isGeq}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 6px">
 <sc-if value="{{m2.gShow}}" hint-placeholder-val="{{ true }}">
-<div style="position: relative; width: 410px; height: 154px">
+<div style="position: relative; width: 410px; height: 154px; zoom: 1.24">
 <svg viewBox="0 0 406 150" width="406" height="150" role="img" aria-label="EQ graph: click a dot to select a band, click the graph to set its frequency, drag up/down for gain, left/right for Q" style="display: block; border-radius: 6px; background: #0B140B; border: 2px solid #000; touch-action: none" onPointerMove="{{geqMove}}" onPointerUp="{{endDrag}}" onPointerCancel="{{endDrag}}">
 <path d="M0 75 H406 M0 15 H406 M0 135 H406 M0 45 H406 M0 105 H406 M53.9 0 V150 M135.3 0 V150 M229.9 0 V150 M311.4 0 V150 M392.9 0 V150" stroke="#1F3A1F" pointer-events="none"></path>
 <rect x="0" y="0" width="406" height="150" fill="transparent" style="cursor: crosshair" onPointerDown="{{geqBgDown}}"></rect>
@@ -679,7 +679,7 @@ a{color:#F2B200}a:hover{color:#FFD24A}
 </div>
 </sc-if>
 <sc-if value="{{m2.full}}" hint-placeholder-val="{{ true }}">
-<div style="display: flex; justify-content: space-between; width: 406px">
+<div style="display: flex; justify-content: space-between; width: 506px">
 <sc-for list="{{geqFaders}}" as="f" hint-placeholder-count="7">
 <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; width: 56px">
 <svg class="tf-f" viewBox="0 0 80 170" width="48" height="110" tabIndex="0" role="slider" aria-label="{{f.name}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{f.pct}}" style="touch-action: none; cursor: ns-resize" onPointerDown="{{f.down}}" onPointerMove="{{f.move}}" onPointerUp="{{endDrag}}" onKeyDown="{{f.key}}">
@@ -1077,7 +1077,8 @@ const DEFS = [
   ['tbOn', 'Talkbox', 'fx', 'b', 0, 1, 0], ['tbVowel', 'Vowel', 'fx', 'k', 0, 1, 0, -1, '', ['A', 'E', 'I', 'O', 'U']], ['tbShift', 'Formant', 'fx', 'f', -12, 12, 0, -1, ' st'], ['tbMix', 'Tb mix', 'fx', 'f', 0, 100, 70, -1, ' %'],
   ['dcOn', 'Dirty comp', 'fx', 'b', 0, 1, 0], ['dcDrive', 'Drive', 'fx', 'f', 0, 100, 50, -1, ' %'], ['dcSquash', 'Squash', 'fx', 'f', 0, 100, 60, -1, ' %'], ['dcMix', 'Dc mix', 'fx', 'f', 0, 100, 60, -1, ' %'],
   ['geqOn', 'Graphic EQ', 'geq', 'b', 0, 1, 1], ['geq0', '63', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq1', '160', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq2', '400', 'geq', 'f', -12, 12, 0, -1, ' dB'],
-  ['geq3', '1K', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq4', '2.5K', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq5', '6.3K', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq6', '16K', 'geq', 'f', -12, 12, 0, -1, ' dB'],
+  ['geq3', '1K', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq4', '2.5K', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq5', '6.3K', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq6', '16K', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq7', '40', 'geq', 'f', -12, 12, 0, -1, ' dB'], ['geq8', '10K', 'geq', 'f', -12, 12, 0, -1, ' dB'],
+  ['geqF7', 'Band 8 freq', 'geq', 'f', 20, 20000, 40, 632, ' Hz'], ['geqQ7', 'Band 8 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''], ['geqF8', 'Band 9 freq', 'geq', 'f', 20, 20000, 10000, 632, ' Hz'], ['geqQ8', 'Band 9 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''],
   ['geqF0', 'Band 1 freq', 'geq', 'f', 20, 20000, 63, 632, ' Hz'], ['geqQ0', 'Band 1 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''], ['geqF1', 'Band 2 freq', 'geq', 'f', 20, 20000, 160, 632, ' Hz'], ['geqQ1', 'Band 2 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''], ['geqF2', 'Band 3 freq', 'geq', 'f', 20, 20000, 400, 632, ' Hz'], ['geqQ2', 'Band 3 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''], ['geqF3', 'Band 4 freq', 'geq', 'f', 20, 20000, 1000, 632, ' Hz'], ['geqQ3', 'Band 4 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''], ['geqF4', 'Band 5 freq', 'geq', 'f', 20, 20000, 2500, 632, ' Hz'], ['geqQ4', 'Band 5 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''], ['geqF5', 'Band 6 freq', 'geq', 'f', 20, 20000, 6300, 632, ' Hz'], ['geqQ5', 'Band 6 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''], ['geqF6', 'Band 7 freq', 'geq', 'f', 20, 20000, 16000, 632, ' Hz'], ['geqQ6', 'Band 7 Q', 'geq', 'f', 0.3, 8, 1, 1.5, ''],
   ['abMix', 'A / B mix', 'mix', 'f', 0, 100, 35, -1, ' %'], ['mixCurve', 'Curve', 'mix', 'c', 0, 1, 1, -1, '', ['LINEAR', 'EQ PWR']], ['mixLevel', 'Mix level', 'mix', 'f', 0, 100, 80, -1, ' %'],
   ['nzType', 'Noise type', 'noise', 'c', 0, 7, 0, -1, '', ['WHITE', 'PINK', 'BROWN', 'BLUE', 'VIOLET', 'GREY', 'CRACKL', 'DIGITAL']],
@@ -1085,20 +1086,26 @@ const DEFS = [
   ['nzWidth', 'Stereo', 'noise', 'f', 0, 100, 50, -1, ' %'], ['nzDecay', 'Decay', 'noise', 'f', 1, 4000, 300, 300, ' ms'], ['nzSH', 'S&amp;H rate', 'noise', 'f', 0.1, 48, 48, 8, ' kHz'],
   ['nzEnv', 'Env amt', 'noise', 'f', 0, 100, 100, -1, ' %'], ['nzRetrig', 'Retrig', 'noise', 'b', 0, 1, 1], ['nzKey', 'Key track', 'noise', 'b', 0, 1, 0],
   ['key', 'Key', 'keys', 'c', 0, 11, 9, -1, '', ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']],
-  ['scale', 'Scale', 'keys', 'c', 0, 12, 1, -1, '', ['MAJOR', 'MINOR', 'DORIAN', 'PHRYG', 'LYDIAN', 'MIXO', 'LOCRIAN', 'HARM', 'MELOD', 'PENTA+', 'PENTA-', 'BLUES', 'CHROM']],
+  ['scale', 'Scale', 'keys', 'c', 0, 29, 1, -1, '', ['MAJOR', 'MINOR', 'DORIAN', 'PHRYG', 'LYDIAN', 'MIXO', 'LOCRIAN', 'HARM', 'MELOD', 'PENTA+', 'PENTA-', 'BLUES', 'CHROM', 'HUNG MIN', 'HUNG MAJ', 'NEAP MIN', 'NEAP MAJ', 'DBL HARM', 'PERSIAN', 'PHRYG DOM', 'ENIGMA', 'WHOLE', 'DIM HW', 'DIM WH', 'AUGMENT', 'PROMETH', 'HIRAJOSHI', 'IN SEN', 'IWATO', 'EGYPTIAN', 'BEBOP DOM']],
   ['snap', 'Scale snap', 'keys', 'b', 0, 1, 1], ['arpFollow', 'Arp follow', 'keys', 'b', 0, 1, 1], ['transpose', 'Transpose', 'keys', 'f', -12, 12, 0, -1, ' st'],
   ['arpOn', 'Arp', 'arp', 'b', 0, 1, 1], ['arpLatch', 'Latch', 'arp', 'b', 0, 1, 0], ['arpSync', 'Key sync', 'arp', 'b', 0, 1, 1],
-  ['arpMode', 'Mode', 'arp', 'c', 0, 7, 0, -1, '', ['UP', 'DOWN', 'UP-DN', 'DN-UP', 'ORDER', 'RANDOM', 'CHORD', 'CONVRG']],
+  ['arpMode', 'Mode', 'arp', 'c', 0, 17, 0, -1, '', ['UP', 'DOWN', 'UP/DOWN', 'DOWN/UP', 'UP&DN INC', 'UP&DN EXC', 'AS PLAYED', 'RANDOM', 'RND NO REP', 'CHORD', 'ORDER', 'INVERSION', 'PENDULUM', 'CONVERGE', 'DIVERGE', 'PINKY>THMB', 'THMB>PINKY', 'SEQUENCE']],
+  ['arpMidiIn', 'MIDI note in', 'arp', 'b', 0, 1, 1], ['arpSustain', 'Sustain pedal', 'arp', 'b', 0, 1, 1], ['arpTrigMode', 'Trigger mode', 'arp', 'b', 0, 1, 0], ['arpRetrig', 'Retrigger', 'arp', 'b', 0, 1, 1],
+  ['arpRestartNote', 'Restart on note', 'arp', 'b', 0, 1, 1], ['arpRestartTr', 'Restart on transport', 'arp', 'b', 0, 1, 1], ['arpResetBar', 'Reset on bar', 'arp', 'b', 0, 1, 0], ['arpResetBeat', 'Reset on beat', 'arp', 'b', 0, 1, 0],
+  ['arpPriority', 'Note priority', 'arp', 'b', 0, 1, 0], ['arpInQuant', 'Input quantize', 'arp', 'b', 0, 1, 0], ['arpChordCap', 'Chord capture', 'arp', 'b', 0, 1, 0], ['arpChordMem', 'Chord memory', 'arp', 'b', 0, 1, 0],
+  ['arpLiveRec', 'Live recording', 'arp', 'b', 0, 1, 0], ['arpLearn', 'MIDI learn', 'arp', 'b', 0, 1, 0],
   ['arpRate', 'Rate', 'arp', 'c', 0, 5, 3, -1, '', ['1/4', '1/8', '1/8T', '1/16', '1/16T', '1/32']], ['arpOct', 'Octaves', 'arp', 'c', 0, 3, 0, -1, '', ['1', '2', '3', '4']],
   ['arpGate', 'Gate', 'arp', 'f', 5, 100, 60, -1, ' %'], ['arpSwing', 'Swing', 'arp', 'f', 0, 75, 0, -1, ' %'], ['arpVel', 'Velocity', 'arp', 'f', 0, 100, 100, -1, ' %'],
   ['arpRatchet', 'Ratchet', 'arp', 'f', 1, 4, 1, -1, ''], ['arpProb', 'Probability', 'arp', 'f', 0, 100, 100, -1, ' %'], ['arpSteps', 'Steps', 'arp', 'f', 1, 16, 16, -1, ''],
   ['pan', 'Pan', 'out2', 'f', -100, 100, 0, -1, ' %'], ['stWidth', 'Stereo W', 'out2', 'f', 0, 200, 100, -1, ' %'], ['ceiling', 'Ceiling', 'out2', 'f', -12, 0, -0.3, -1, ' dB'], ['trim', 'Trim', 'out2', 'f', -24, 12, 0, -1, ' dB'],
+  ['outFxMix', 'FX mix', 'out2', 'f', 0, 100, 100, -1, ' %'], ['outSubTrim', 'Sub trim', 'out2', 'f', -12, 12, 0, -1, ' dB'], ['outMidTrim', 'Mid trim', 'out2', 'f', -12, 12, 0, -1, ' dB'], ['outBassMono', 'Bass mono', 'out2', 'f', 20, 300, 120, -1, ' Hz'],
+  ['outPhase', 'Phase inv', 'out2', 'b', 0, 1, 0], ['outSubMono', 'Sub mono', 'out2', 'b', 0, 1, 1], ['outOversample', 'Oversample', 'out2', 'b', 0, 1, 0], ['outDither', 'Dither', 'out2', 'b', 0, 1, 0],
   ['limiter', 'Limiter', 'out2', 'b', 0, 1, 1], ['mono', 'Mono', 'out2', 'b', 0, 1, 0], ['softClip', 'Soft clip', 'out2', 'b', 0, 1, 0], ['dcFilter', 'DC filter', 'out2', 'b', 0, 1, 1],
   ['mDisp', 'Meter display', 'meter', 'c', 0, 3, 2, -1, '', ['PEAK', 'RMS', 'PK+RMS', 'VU']], ['mHold', 'Peak hold', 'meter', 'c', 0, 3, 2, -1, '', ['OFF', '1 S', '3 S', 'INF']],
   ['scFreeze', 'Freeze', 'scope', 'b', 0, 1, 0], ['scSync', 'Trig sync', 'scope', 'b', 0, 1, 1], ['scHarm', 'Harmonics', 'scope', 'b', 0, 1, 1], ['scVec', 'Vector', 'scope', 'b', 0, 1, 1],
   ['scTime', 'Time', 'scope', 'f', 1, 8, 2, -1, ' cyc'], ['scGain', 'Gain', 'scope', 'f', 0.25, 4, 1, 1, 'x'], ['scGlow', 'Persist', 'scope', 'f', 0, 100, 50, -1, ' %'], ['scInt', 'Intensity', 'scope', 'f', 20, 100, 90, -1, ' %'],
 ];
-const ENV_R = { dl: [0, 1000, 150], at: [0, 2000, 150], ho: [0, 1000, 150], de: [1, 4000, 400], re: [1, 4000, 400], vel: [0, 100, -1] };
+const ENV_R = { dl: [0, 1000, 150], at: [0, 2000, 150], ho: [0, 1000, 150], de: [1, 4000, 400], re: [1, 30000, 600], vel: [0, 100, -1] };
 function skewP(mn, mx, c, v) { const f = (v - mn) / (mx - mn); if (c < 0 || f <= 0) return f; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return Math.exp(k * Math.log(f)); }
 function skewV(mn, mx, c, p) { if (c < 0 || p <= 0) return mn + (mx - mn) * p; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return mn + (mx - mn) * Math.exp(Math.log(p) / k); }
 const eV = (k, p) => skewV(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], p), eP = (k, v) => skewP(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], v);
@@ -1454,7 +1461,7 @@ class Component extends DCLogic {
           const MAIN = { gt: 'gtDepth', rf: 'rfCut', dd: 'ddFb', ott: 'ottDepth' }, ids = this.state.fxFull ? FXB[k] : [FXB[k][0], MAIN[k] || FXB[k].find((x) => typeof x === 'string' && /Mix$/.test(x))];
           return { ...blk(ids, 64, { extra: '; border: 2px solid #1C1B19; border-radius: 4px; padding: 4px 2px 6px; background: rgba(255, 236, 160, .18); box-shadow: inset 0 0 0 1px rgba(255, 236, 160, .45)' }), hasMove: true, slot: i + 1, left: mv(-1), right: mv(1), ...(() => { const fl = !!(this.state.fxLocks || {})[k], col = fl ? '#FFB43A' : '#7A7464'; return { fxLocked: fl, fxLockCol: col, fxShackle: fl ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5', fxLockName: (fl ? 'Unlock ' : 'Lock ') + name + ' (locked units are not randomized)', fxLockStyle: 'background: ' + (fl ? '#3A2C00' : 'transparent') + '; border: 1px solid ' + (fl ? '#FFB43A' : 'transparent') + '; border-radius: 2px; color: ' + (fl ? '#FFB43A' : '#F2B200') + '; font-size: 13px; font-weight: 800; padding: 0 2px; height: 20px; display: flex; align-items: center; gap: 2px; cursor: pointer; font-family: inherit', fxLock: () => this.setState({ fxLocks: { ...(this.state.fxLocks || {}), [k]: !fl } }) }; })(), leftName: 'Move ' + name + ' earlier in the chain', rightName: 'Move ' + name + ' later in the chain' };
         }), { body: 'display: flex; flex-wrap: wrap; gap: 10px 6px; width: 696px', ...view('fxFull', 'EFFECTS') }), A,
-        stack([mod('14', 'GRAPHIC EQ', '7 BAND', '1 1 auto', this.state.geqFull ? [blk([['geqOn', 96]], 100)] : [], { isGeq: true, body: 'display: flex; flex-direction: column-reverse; gap: 8px', ...view('geqFull', 'GRAPHIC EQ') }), mod('15', 'FX X/Y PADS', this.state.xyExp ? '6 PADS' : '2 PADS', '1 1 auto', [], { isXY: true, ...view('xyFull', 'FX X/Y PADS'), ...(() => { const v = view('xyExp', 'FX X/Y PADS'); return { hasExp: true, exp: v.full, expFlip: v.viewFlip, expStyle: v.viewStyle, expLens: v.viewLens, expName: this.state.xyExp ? 'Show 2 X/Y pads' : 'Expand to 6 X/Y pads' }; })() })]), A,
+        stack([mod('14', 'GRAPHIC EQ', '9 BAND', '1 1 auto', this.state.geqFull ? [blk([['geqOn', 96]], 100)] : [], { isGeq: true, body: 'display: flex; flex-direction: column-reverse; gap: 8px', ...view('geqFull', 'GRAPHIC EQ') }), mod('15', 'FX X/Y PADS', this.state.xyExp ? '6 PADS' : '2 PADS', '1 1 auto', [], { isXY: true, ...view('xyFull', 'FX X/Y PADS'), ...(() => { const v = view('xyExp', 'FX X/Y PADS'); return { hasExp: true, exp: v.full, expFlip: v.viewFlip, expStyle: v.viewStyle, expLens: v.viewLens, expName: this.state.xyExp ? 'Show 2 X/Y pads' : 'Expand to 6 X/Y pads' }; })() })]), A,
         stack([mod('16', 'OUTPUT', 'LEVEL · STEREO · LIMIT', '1 1 auto', this.state.outFull ? [blk(['pan', 'stWidth', 'ceiling', 'trim'], 136), blk([['limiter', 96], ['mono', 96], ['softClip', 96], ['dcFilter', 96]], 200)] : [blk(['pan', 'stWidth'], 136, { title: 'BASIC' }), blk([['limiter', 96]], 100)], { isOutFaders: true, ...view('outFull', 'OUTPUT') }), mod('17', 'LEVELS', 'SUB · MID · OUT · L/R', '1 1 auto', [], { isMeters: true, ...view('lvlFull', 'LEVELS') })]), G,
         mod('18', 'SCOPE', 'WAVE · HARMONICS · STEREO', '1 1 auto', [], { isScope: true, sW: this.state.scFull ? '176px' : '84px', sCtls: (this.state.scFull ? ['scFreeze', 'scSync', 'scHarm', 'scVec', 'scTime', 'scGain', 'scGlow', 'scInt'] : ['scFreeze', 'scTime', 'scGain']).map((id) => ctl(D(id), 84)), ...view('scFull', 'SCOPE') }), G,
         mod('6', 'KEY · SCALE', 'NOTE QUANTISE', '1 1 auto', this.state.keyFull ? [blk([['scale', 0, 5]], 310), blk([['snap', 96], ['arpFollow', 96], 'transpose'], 310)] : [blk([stepKnob('key'), stepKnob('scale'), ['snap', 96]], 310, { title: 'BASIC' })], { isKeys: true, body: COL, ...view('keyFull', 'KEY · SCALE') }),
@@ -1663,7 +1670,9 @@ class Component extends DCLogic {
     });
     // keyboard
     const SC = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 6, 7, 9, 11], [0, 2, 4, 5, 7, 9, 10], [0, 1, 3, 5, 6, 8, 10],
-      [0, 2, 3, 5, 7, 8, 11], [0, 2, 3, 5, 7, 9, 11], [0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 3, 5, 6, 7, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]][V.scale];
+      [0, 2, 3, 5, 7, 8, 11], [0, 2, 3, 5, 7, 9, 11], [0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 3, 5, 6, 7, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [0, 2, 3, 6, 7, 8, 11], [0, 3, 4, 6, 7, 9, 10], [0, 1, 3, 5, 7, 8, 11], [0, 1, 3, 5, 7, 9, 11], [0, 1, 4, 5, 7, 8, 11], [0, 1, 4, 5, 6, 8, 11], [0, 1, 4, 5, 7, 8, 10], [0, 1, 4, 6, 8, 10, 11],
+      [0, 2, 4, 6, 8, 10], [0, 1, 3, 4, 6, 7, 9, 10], [0, 2, 3, 5, 6, 8, 9, 11], [0, 3, 4, 7, 8, 11], [0, 2, 4, 6, 9, 10], [0, 2, 3, 7, 8], [0, 1, 5, 7, 10], [0, 1, 5, 6, 10], [0, 2, 5, 7, 10], [0, 2, 4, 5, 7, 9, 10, 11]][V.scale] || [0, 2, 4, 5, 7, 9, 11];
     const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], inS = (pc) => SC.indexOf((pc - V.key + 12) % 12) >= 0;
     const kb = { keys: [], dots: '', notes: 'KEY ' + NN[V.key] + ' · ' + SC.map((x) => NN[(x + V.key) % 12]).join(' ') + ' · CLICK A KEY FOR ROOT' };
     const kf = (pc, black) => pc === V.key ? '#FF9A1F' : inS(pc) ? (black ? '#C88A00' : '#FFD24A') : (black ? '#262522' : '#D8D2C0');
@@ -1716,11 +1725,12 @@ class Component extends DCLogic {
         saveType: (e) => self.setState({ saveName: e.target.value }), saveKey: (e) => { e.stopPropagation(); if (e.key === 'Enter') doSave(); if (e.key === 'Escape') self.setState({ saveOpen: false }); },
         saveCancel: () => self.setState({ saveOpen: false }), saveDo: doSave, saveLens: lensCss(!!nm, 15) }; })();
     // graphic EQ
-    // EQ: 7 bell bands, each with freq / gain / Q, edited on the graph (click dot = select, click graph = freq, drag up/down = gain, left/right = Q)
+    // EQ: 9 bell bands (bands 8 + 9 = 40 Hz and 10 kHz were added later, so they are shown in frequency order via GORD), each with freq / gain / Q, edited on the graph (click dot = select, click graph = freq, drag up/down = gain, left/right = Q)
     const EW = 406, EH = 150, L20 = Math.log2(20), LR = Math.log2(20000) - L20, ex = (f) => (Math.log2(f) - L20) / LR * EW, ey = (db) => 75 - db * 5;
-    const bands = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ f: this.val('geqF' + i), g: V.geqOn ? this.val('geq' + i) : 0, q: this.val('geqQ' + i) }));
+    const bands = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ f: this.val('geqF' + i), g: V.geqOn ? this.val('geq' + i) : 0, q: this.val('geqQ' + i) }));
     let geqCurve = '';
     for (let xi = 0; xi <= EW; xi += 3) { const lf = L20 + (xi / EW) * LR; let db = 0; bands.forEach((b) => { db += b.g * Math.exp(-Math.pow((lf - Math.log2(b.f)) * b.q / 0.9, 2)); }); geqCurve += (xi ? ' L' : 'M') + xi + ' ' + Math.max(2, Math.min(EH - 2, ey(db))).toFixed(1); }
+    const GORD = [7, 0, 1, 2, 3, 4, 5, 8, 6], gPosN = (i) => GORD.indexOf(i) + 1;
     const geqFill = geqCurve + ' L' + EW + ' 75 L0 75 Z';
     const fmtF = (f) => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2) + 'k' : Math.round(f)) + '';
     const gSel = st.geqSel == null ? 3 : st.geqSel;
@@ -1736,13 +1746,13 @@ class Component extends DCLogic {
       svg.setPointerCapture && svg.setPointerCapture(ev.pointerId); gStart(gSel, x, y);
       this.setState({ drag: 'geq' + gSel, v: { ...this.state.v, ['geqF' + gSel]: setF('', 20, 20000, 632, Math.pow(2, L20 + Math.max(0, Math.min(1, x / EW)) * LR)) } }); };
     const geqNodes = bands.map((b, i) => { const on = gSel === i, cx = ex(b.f).toFixed(1), cy = Math.max(6, Math.min(EH - 6, ey(this.val('geq' + i)))).toFixed(1);
-      return { cx, cy, n: i + 1, lab: fmtF(b.f), labStyle: 'position: absolute; left: ' + (2 + +cx).toFixed(1) + 'px; top: ' + (2 + (+cy > 34 ? +cy - 22 : +cy + 10)).toFixed(1) + 'px; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: ' + (on ? '#FFB43A' : '#B8FFAE') + '; pointer-events: none; white-space: nowrap', r: on ? 8 : 6, fill: on ? '#FFB43A' : '#7CFF6B', stroke: on ? '#FFFFFF' : '#0B140B',
+      return { cx, cy, n: gPosN(i), lab: fmtF(b.f), labStyle: 'position: absolute; left: ' + (2 + +cx).toFixed(1) + 'px; top: ' + (2 + (+cy > 34 ? +cy - 22 : +cy + 10)).toFixed(1) + 'px; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: ' + (on ? '#FFB43A' : '#B8FFAE') + '; pointer-events: none; white-space: nowrap', r: on ? 8 : 6, fill: on ? '#FFB43A' : '#7CFF6B', stroke: on ? '#FFFFFF' : '#0B140B',
         down: (ev) => { const svg = ev.currentTarget.ownerSVGElement, rr = svg.getBoundingClientRect(); svg.setPointerCapture && svg.setPointerCapture(ev.pointerId); gStart(i, (ev.clientX - rr.left) / rr.width * EW, (ev.clientY - rr.top) / rr.height * EH); this.setState({ drag: 'geq' + i, geqSel: i }); },
         wheel: (ev) => { ev.preventDefault && ev.preventDefault(); const q = this.val('geqQ' + i) * Math.pow(2, ev.deltaY < 0 ? 0.15 : -0.15); this.setState({ geqSel: i, v: { ...this.state.v, ['geqQ' + i]: setF('', 0.3, 8, 1.5, q) } }); } }; });
     const sb = bands[gSel], sgn = this.val('geq' + gSel);
-    const geqRead = 'BAND ' + (gSel + 1) + '   FREQ ' + (sb.f >= 1000 ? (sb.f / 1000).toFixed(2) + ' kHz' : Math.round(sb.f) + ' Hz') + '   GAIN ' + (sgn >= 0 ? '+' : '') + sgn.toFixed(1) + ' dB   Q ' + sb.q.toFixed(2);
+    const geqRead = 'BAND ' + gPosN(gSel) + '   FREQ ' + (sb.f >= 1000 ? (sb.f / 1000).toFixed(2) + ' kHz' : Math.round(sb.f) + ' Hz') + '   GAIN ' + (sgn >= 0 ? '+' : '') + sgn.toFixed(1) + ' dB   Q ' + sb.q.toFixed(2);
     const qw = 0.9 / sb.q * EW / LR, geqQBand = { x: (ex(sb.f) - qw).toFixed(1), w: (2 * qw).toFixed(1) };
-    const geqFaders = bands.map((b, i) => this.faderCtl('geq' + i, fmtF(b.f), 'EQ band ' + (i + 1) + ' gain', () => this.state.v['geq' + i], (p) => this.setV('geq' + i, p), fmtNum(this.val('geq' + i), ' dB')));
+    const geqFaders = GORD.map((i) => [bands[i], i]).map(([b, i]) => this.faderCtl('geq' + i, fmtF(b.f), 'EQ band ' + gPosN(i) + ' gain', () => this.state.v['geq' + i], (p) => this.setV('geq' + i, p), fmtNum(this.val('geq' + i), ' dB')));
     const outCtls = DEFS.filter((d) => d[2] === 'out2').map((d) => ctl(d)), meterCtls = DEFS.filter((d) => d[2] === 'meter').map((d) => ctl(d));
     const scopeCtls = DEFS.filter((d) => d[2] === 'scope').map((d) => ctl(d, 84));
     let lfoPts = ''; for (let i = 0; i <= 120; i++) { const x = i / 120; lfoPts += (x * 240).toFixed(1) + ',' + (30 - 22 * lfoF((x * 2 + this.val('lfoPhase') / 360) % 1)).toFixed(1) + ' '; }

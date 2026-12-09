@@ -73,7 +73,7 @@ inline const std::vector<ParamDef>& paramTable() {
         { "aHold", "Hold", S::AmpEnv, K::Float, 0, 1000, 0, 1, 150, {}, " ms", [](Params& p, float v) { p.aHold = v; } },
         { "aDecay", "Decay", S::AmpEnv, K::Float, 1, 4000, 300, 1, 400, {}, " ms", [](Params& p, float v) { p.aDecay = v; } },
         { "aSustain", "Sustain", S::AmpEnv, K::Float, 0, 100, 100, 1, -1, {}, " %", [](Params& p, float v) { p.aSustain = v / 100.f; } },
-        { "aRelease", "Release", S::AmpEnv, K::Float, 1, 4000, 40, 1, 400, {}, " ms", [](Params& p, float v) { p.aRelease = v; } },
+        { "aRelease", "Release", S::AmpEnv, K::Float, 1, 30000, 40, 1, 600, {}, " ms", [](Params& p, float v) { p.aRelease = v; } },
         { "aAtkCurve", "A curve", S::AmpEnv, K::Choice, 0, 2, 0, 1, -1, { "Lin", "Exp", "Log" }, "", [](Params& p, float v) { p.aAttackCurve = (Curve)(int)v; } },
         { "aDecCurve", "D curve", S::AmpEnv, K::Choice, 0, 2, 1, 1, -1, { "Lin", "Exp", "Log" }, "", [](Params& p, float v) { p.aDecayCurve = (Curve)(int)v; } },
         { "aRelCurve", "R curve", S::AmpEnv, K::Choice, 0, 2, 1, 1, -1, { "Lin", "Exp", "Log" }, "", [](Params& p, float v) { p.aReleaseCurve = (Curve)(int)v; } },
@@ -84,7 +84,7 @@ inline const std::vector<ParamDef>& paramTable() {
         { "fAttack", "Attack", S::FiltEnv, K::Float, 0, 2000, 3, 1, 150, {}, " ms", [](Params& p, float v) { p.fAttack = v; } },
         { "fDecay", "Decay", S::FiltEnv, K::Float, 1, 4000, 300, 1, 400, {}, " ms", [](Params& p, float v) { p.fDecay = v; } },
         { "fSustain", "Sustain", S::FiltEnv, K::Float, 0, 100, 60, 1, -1, {}, " %", [](Params& p, float v) { p.fSustain = v / 100.f; } },
-        { "fRelease", "Release", S::FiltEnv, K::Float, 1, 4000, 150, 1, 400, {}, " ms", [](Params& p, float v) { p.fRelease = v; } },
+        { "fRelease", "Release", S::FiltEnv, K::Float, 1, 30000, 150, 1, 600, {}, " ms", [](Params& p, float v) { p.fRelease = v; } },
         { "fLoop", "Loop", S::FiltEnv, K::Bool, 0, 1, 0, 1, -1, {}, "", [](Params& p, float v) { p.fLoop = v > 0.5f; } },
         // pitch and glide
         { "penv", "Pitch env", S::Pitch, K::Float, -24, 24, 0, 1, -1, {}, " st", [](Params& p, float v) { p.pitchEnvSemis = v; } },

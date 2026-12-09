@@ -95,21 +95,73 @@
     const flat = (b) => (b && b.grid ? { ...b, grid: b.grid.replace(/width: \d+px/, 'width: auto').replace('flex-wrap: wrap', 'flex-wrap: nowrap') } : b);
     const D = (id) => DEFS.find((d) => d[0] === id);
     const SPREAD = ['KEY · SCALE', 'OUTPUT', 'EFFECTS', 'ARPEGGIATOR', 'FILTER', 'DRIVE', 'PITCH · GLIDE', 'SUB', 'NOISE', 'A / B MIX'];
+    // a block with a screen on top and dials underneath becomes screen | dials side by side
+    const split = (bs) => [].concat(...bs.map((b) => (b && b.hasScreen && (b.ctls || []).length ? [{ ...b, ctls: [], grid: 'display: none', hasTitle: false, style: 'display: flex; flex-direction: column; width: 300px; flex: none' }, flat({ ...b, hasScreen: false })] : [flat(b)])));
+    const blk = (ctls, style, grid) => ({ style: 'display: flex; flex-direction: column; gap: 6px; flex: none; ' + (style || ''), grid: grid || 'display: flex; flex-wrap: nowrap; gap: 10px; align-items: flex-end', ctls, hasScreen: false, hasSel: false, hasTitle: false });
+    const knobsOf = (bs) => [].concat(...(bs || []).map((b) => (b && b.ctls) || []));
+    const screenOf = (bs) => (bs || []).find((b) => b && b.hasScreen);
+    const scr = (b, style) => ({ ...b, ctls: [], grid: 'display: none', hasTitle: false, style: 'display: flex; flex-direction: column; ' + style });
+    // DRIVE: type switches on the left, then the curve, then the dials
+    if (t === 'DRIVE' && X.ctl) {
+      const b = screenOf(m.blocks);
+      return { blocks: [blk([X.ctl(D('dtype'), 0, 2)]), scr(b, 'width: 300px; flex: none'), blk(b.ctls.slice(1))], body: ROWB };
+    }
+    // LFO FULL: routing 2 x 4 buttons, the 8 dials 2 x 4
+    if (t === 'LFO' && m.full && X.ctl) {
+      const [shape, div, dest, kn] = m.blocks;
+      return { blocks: [{ ...shape, grid: shape.grid.replace(/width: \d+px/, 'width: 206px') }, div, dest, { ...kn, grid: 'display: grid; grid-template-columns: repeat(4, auto); gap: 8px 10px; align-items: end' }], body: ROWB + '; flex-wrap: nowrap; align-items: flex-start' };
+    }
+    // ARPEGGIATOR: MODE (18) + RATE on top; step grid + switches + dials in the middle (dials 3 x 2); FULL adds the
+    // note triggering / input modes along the bottom
     if (t === 'ARPEGGIATOR' && X.ctl) {
-      const cols = { style: 'display: flex; flex-direction: column; gap: 6px; flex: none; order: -1', grid: 'display: flex; flex-wrap: nowrap; gap: 10px; align-items: flex-start',
-        ctls: [X.ctl(D('arpMode'), 84, 1), X.ctl(D('arpRate'), 84, 1)], hasScreen: false, hasSel: false, hasTitle: false };
-      const rest = [];
-      for (const b of m.blocks || []) for (const c of (b && b.ctls) || []) if (!/^(Mode|Rate)$/i.test(c.label || '') && !(c.selAria || '').match(/MODE|RATE/)) rest.push(c);
-      const knobs = { style: 'display: flex; flex-direction: column; gap: 6px; flex: none; order: 2', grid: 'display: grid; grid-template-columns: repeat(2, auto); gap: 8px 10px; align-items: end', ctls: rest, hasScreen: false, hasSel: false, hasTitle: false };
-      return { blocks: [cols, knobs], body: ROWB + '; flex-wrap: nowrap; gap: 12px 16px' };
+      const top = blk([X.ctl(D('arpMode'), 0, 9, 82), X.ctl(D('arpRate'), 0, 3, 56)], 'order: 0; flex: 0 0 100%; align-items: center', 'display: flex; flex-wrap: nowrap; gap: 18px; align-items: flex-start; justify-content: center');
+      const tg = blk([X.ctl(D('arpOn'), 96), X.ctl(D(m.full ? 'arpSync' : 'arpLatch'), 96)], 'order: 2', 'display: flex; flex-direction: column; gap: 6px');
+      const kn = m.full ? blk([X.ctl(D('arpOct'), 0, 4, 46)].concat(['arpGate', 'arpSwing', 'arpVel', 'arpRatchet', 'arpProb', 'arpSteps'].map((id) => X.ctl(D(id)))), 'order: 3',
+        'display: grid; grid-template-columns: repeat(3, auto); gap: 8px 10px; align-items: end')
+        : blk(knobsOf(m.blocks).filter((c) => /^(Octaves|Gate)$/i.test(c.label || '')), 'order: 3');
+      const out = [top, tg, kn];
+      if (m.full) out.push(blk(['arpMidiIn', 'arpLatch', 'arpSustain', 'arpTrigMode', 'arpRetrig', 'arpRestartNote', 'arpRestartTr', 'arpResetBar', 'arpResetBeat', 'arpPriority', 'arpInQuant', 'arpChordCap', 'arpChordMem', 'arpLiveRec', 'arpLearn'].map((id) => X.ctl(D(id), 176)),
+        'order: 4; flex: 0 0 100%; align-items: center; border-top: 2px solid #1C1B19; padding-top: 8px', 'display: grid; grid-template-columns: repeat(5, 176px); gap: 6px 14px'));
+      return { blocks: out, body: ROWB + '; gap: 10px 18px' };
+    }
+    // EFFECTS: a fixed grid, slots 16 / 17 / 18 sit right under 13 / 14 / 15; next to slot 18 the FX MUTE switch,
+    // its right side under slot 15's right side (ALL MUTED = whole effects section off, SELECTED ON = units as switched)
+    if (t === 'EFFECTS' && X.ctl) {
+      const cols = m.full ? 3 : 6, st = this.state, off = !!(st.winOff || {})['EFFECTS'];
+      const bs = (m.blocks || []).map((b, i) => {
+        const fb = flat(b); let style = fb.style;
+        if (!m.full && i >= 15) style += '; grid-row: 4; grid-column: ' + (i - 14);
+        if (i === 17) return { ...fb, style: style + '; grid-row: ' + (m.full ? 6 : 4) + '; grid-column: 3; justify-self: start' + (m.full ? '' : '; align-items: center'), grid: m.full ? fb.grid : fb.grid.replace('flex-wrap: nowrap', 'flex-direction: column; align-items: center') };
+        return { ...fb, style };
+      });
+      const mute = { isToggle: true, label: 'FX MUTE', boxStyle: 'display: flex; flex-direction: column; gap: 3px; width: ' + (m.full ? 104 : 82) + 'px', on: !off, state: off ? 'ALL MUTED' : 'SELECTED ON', lens: lensCss(!off, 13),
+        flip: () => this.setState({ winOff: { ...(this.state.winOff || {}), EFFECTS: !off } }) };
+      bs.push(blk([mute], 'grid-row: ' + (m.full ? 6 : 4) + '; grid-column: 3; justify-self: end; align-self: center'));
+      return { blocks: bs, body: 'display: grid; grid-template-columns: repeat(' + cols + ', minmax(0, 1fr)); gap: 10px 6px; align-self: stretch; align-items: start' };
+    }
+    // OUTPUT: faders left; FULL = dials 2 x 4 and switches 2 x 4; COMPACT = pan, width, FX mix + limiter
+    if (t === 'OUTPUT' && X.ctl) {
+      const g4 = 'display: grid; grid-template-columns: repeat(4, auto); gap: 8px 12px; align-items: end';
+      if (m.full) return { blocks: [blk(['pan', 'stWidth', 'ceiling', 'trim', 'outFxMix', 'outSubTrim', 'outMidTrim', 'outBassMono'].map((id) => X.ctl(D(id))), '', g4),
+        blk(['limiter', 'mono', 'softClip', 'dcFilter', 'outPhase', 'outSubMono', 'outOversample', 'outDither'].map((id) => X.ctl(D(id), 96)), '', g4)], body: ROWB };
+      return { blocks: [blk(['pan', 'stWidth', 'outFxMix'].map((id) => X.ctl(D(id)))), blk([X.ctl(D('limiter'), 96)])], body: ROWB };
+    }
+    // A / B MIX: the mix display above the crossfader
+    if (t === 'A / B MIX') {
+      const sc = { hasScreen: true, pts: m.mixW, screenLabel: 'A + B mix waveform', ctls: [], grid: 'display: none', hasSel: false, hasTitle: false, style: 'display: flex; flex-direction: column; order: -1; flex: 0 0 100%; box-sizing: border-box; padding: 0 calc(50% - 240px)' };
+      return { blocks: [sc].concat((m.blocks || []).map(flat)), body: ROWB };
+    }
+    // NOISE: the display runs on up to the first dial
+    if (t === 'NOISE') {
+      const bs = split(m.blocks || []).map((b) => (b.hasScreen ? { ...b, style: 'display: flex; flex-direction: column; flex: 1 1 300px; min-width: 300px' }
+        : m.full && (b.ctls || []).length > 6 ? { ...b, grid: 'display: grid; grid-template-columns: repeat(5, auto); gap: 8px 10px; align-items: end' } : b));
+      return { blocks: bs, body: ROWB + '; flex-wrap: nowrap; justify-content: flex-start' };
     }
     if (t === 'GRAPHIC EQ' && X.ctl) {
       const sw = { style: 'display: flex; flex-direction: column; gap: 6px; flex: none', grid: 'display: flex; flex-direction: column; gap: 8px', ctls: [X.ctl(D('geqOn'), 96)], hasScreen: false, hasSel: false, hasTitle: false };
       return { blocks: [sw], body: ROWB + '; flex-wrap: nowrap' };
     }
     if (t === 'KEY · SCALE') return { blocks: (m.blocks || []).map(m.full ? (b) => b : flat), body: ROWB + '; flex-direction: row-reverse; flex-wrap: ' + (m.full ? 'wrap' : 'nowrap') };
-    // a block with a screen on top and dials underneath becomes screen | dials side by side
-    const split = (bs) => [].concat(...bs.map((b) => (b && b.hasScreen && (b.ctls || []).length ? [{ ...b, ctls: [], grid: 'display: none', hasTitle: false, style: 'display: flex; flex-direction: column; width: 300px; flex: none' }, flat({ ...b, hasScreen: false })] : [flat(b)])));
     if (SPREAD.includes(t)) return { blocks: split(m.blocks || []), body: ROWB };
     return { body: (m.body || '') + '; justify-content: center; align-self: center' };
   }
