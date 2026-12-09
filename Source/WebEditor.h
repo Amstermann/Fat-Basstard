@@ -27,7 +27,7 @@ private:
     TofalosProcessor& proc;
     std::unique_ptr<juce::WebBrowserComponent> web;
     std::map<juce::String, float> sent;   // last value the page knows, per parameter id
-    bool pageReady = false, sizingFromPage = false;
+    bool pageReady = false, sizingFromPage = false, argsHeld = false;
     double aspect = TOFALOS_DESIGN_W / 1212.0;   // width / height of the page; the page updates it once it has measured itself
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TofalosWebEditor)
 };

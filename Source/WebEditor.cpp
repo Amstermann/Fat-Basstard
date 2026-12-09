@@ -1,7 +1,41 @@
 #include "WebEditor.h"
 #include "TofalosUIData.h"
+#include <optional>
+#include <string>
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
 
 namespace {
+#if JUCE_WINDOWS
+// VISUAL camera: WebView2 shows no camera prompt inside a plugin window, so getUserMedia fails.
+// This browser switch grants camera/microphone requests from our own page. It is set only while our
+// WebView2s start (counted, so two open windows get the same switches) and put back when none is starting,
+// so other plugins in the DAW are not affected.
+constexpr const wchar_t* kWv2Args = L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+std::optional<std::wstring> savedWv2Args; int wv2Pending = 0;
+void setWebViewArgs() {
+    if (wv2Pending++ > 0) return;
+    wchar_t buf[2048]; const DWORD n = GetEnvironmentVariableW(kWv2Args, buf, 2048);
+    savedWv2Args = (n > 0 && n < 2048) ? std::optional<std::wstring>(std::wstring(buf, n)) : std::nullopt;
+    std::wstring v = savedWv2Args ? *savedWv2Args + L" " : std::wstring();
+    v += L"--use-fake-ui-for-media-stream";
+    SetEnvironmentVariableW(kWv2Args, v.c_str());
+}
+void restoreWebViewArgs() {
+    if (wv2Pending <= 0 || --wv2Pending > 0) return;
+    SetEnvironmentVariableW(kWv2Args, savedWv2Args ? savedWv2Args->c_str() : nullptr);
+}
+#else
+void setWebViewArgs() {}
+void restoreWebViewArgs() {}
+#endif
 std::optional<juce::WebBrowserComponent::Resource> uiResource(const juce::String& url) {
     const auto path = url.fromFirstOccurrenceOf("/", false, false);
     if (path.isEmpty() || path == "index.html") {
@@ -27,7 +61,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
             o->setProperty("params", allParams());
             o->setProperty("scale", (double)proc.uiScale.load());
             { juce::Array<juce::var> ord; for (const auto& k : proc.getFxOrder()) ord.add(k); o->setProperty("fxOrder", ord); }
-            pageReady = true;
+            pageReady = true; if (argsHeld) { argsHeld = false; restoreWebViewArgs(); }
             done(juce::var(o.get()));
         })
         .withNativeFunction("setParams", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
@@ -67,6 +101,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
             done({});
         });
 
+    setWebViewArgs(); argsHeld = true;
     web = std::make_unique<juce::WebBrowserComponent>(options);
     addAndMakeVisible(*web);
     web->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
@@ -81,7 +116,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
     startTimerHz(30);
 }
 
-TofalosWebEditor::~TofalosWebEditor() { stopTimer(); }
+TofalosWebEditor::~TofalosWebEditor() { stopTimer(); if (argsHeld) { argsHeld = false; restoreWebViewArgs(); } }
 
 // usable screen area (without the taskbar) of the display the plugin is on, less room for the host's title bar
 juce::Rectangle<int> TofalosWebEditor::workArea() const {
