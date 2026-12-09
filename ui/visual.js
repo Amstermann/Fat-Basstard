@@ -475,6 +475,9 @@
     S.cur = clone(p); if (!tr || !tr.sc) scA.ms = []; modState = scA.ms;
     if (auto) ui.dirty = true; else { save(); ui.refresh && ui.refresh(); }
   }
+  // engine / object switch on a layer: the changed look fades in over CROSSFADE TIME (MORPH can't glide shapes, so it fades)
+  function swapLook(i, eng, obj, host, mode) { const p = clone(S.cur); p.layers[i].eng = eng; p.layers[i].obj = obj; p.name = S.cur.name;
+    loadPreset(p, S.tl.mode === 'MORPH' || S.tl.mode === 'RANDOM' ? 'FADE' : S.tl.mode); if (host.__mode !== 'full') ui.build(host, mode); }
   const playlist = () => FACTORY.concat(S.user);
   // tempo-synced changes: locked to the DAW's beat position while it plays, else to its tempo, the detected BPM or 120
   const DIVS = { '1/32T': 1 / 12, '1/32': 1 / 8, '1/16T': 1 / 6, '1/16': 1 / 4, '1/8T': 1 / 3, '1/8': 1 / 2, '1/4T': 2 / 3, '1/4': 1, '1/2': 2, '1 BAR': 4, '2 BARS': 8, '4 BARS': 16, '8 BARS': 32, '16 BARS': 64 };
@@ -568,6 +571,9 @@
   .hudr{position:absolute;right:8px;top:5px;color:#FFB43A;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 3px #000}
   button{font-family:inherit;cursor:pointer;background:#1C1B19;border:2px solid #000;border-radius:3px;padding:2px}
   button>span{display:flex;align-items:center;justify-content:center;min-height:22px;padding:0 7px;border-radius:2px;font-weight:800;font-size:12.5px;letter-spacing:.05em;background:#2E2A20;color:#9A937F;box-shadow:inset 0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
+  .xfb{display:flex;align-items:center;gap:4px;padding:2px 5px;border:2px solid #1C1B19;border-radius:4px;background:#1C1B19}
+  .xfl{font-weight:900;font-size:11.5px;letter-spacing:.08em;line-height:1.05;color:#F2B200;text-align:right;white-space:nowrap;margin-right:2px}
+  .xfv{min-width:78px;height:24px;display:flex;align-items:center;justify-content:center;padding:0 6px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:14px;letter-spacing:.05em;color:#7CFF6B;white-space:nowrap}
   button.on>span{background:#FFB43A;color:#1C1B19;box-shadow:0 0 10px 2px rgba(255,170,40,.55),inset 0 0 6px rgba(255,255,255,.5)}
   .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
   .sec{font-size:12px;font-weight:800;letter-spacing:.12em;border-bottom:2px solid #1C1B19;padding-bottom:2px;margin-bottom:4px}
@@ -624,6 +630,18 @@
   const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const sel = (opts, cur, fn) => { const s = document.createElement('select'); s.innerHTML = opts.map((o) => '<option' + (o === cur ? ' selected' : '') + '>' + o + '</option>').join(''); s.onchange = () => { fn(s.value); save(); }; return s; };
 
+  // CROSSFADE TIME: one control for how long every visual change takes (RANDOM, presets, auto changes, engine / object
+  // switches): sets FADE IN and FADE OUT together, instant .. 30 s. Visuals only, nothing to do with the sound.
+  const XT = [0, 0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 15, 20, 30];
+  const xtTxt = (x) => (x < 0.02 ? 'INSTANT' : x < 1 ? Math.round(x * 1000) + ' ms' : (Math.round(x * 100) / 100) + ' s');
+  const xfBox = (parent) => {
+    const w = el('<div class="xfb" title="How long visual changes fade (RANDOM, presets, auto changes, engine / object switches). Visuals only."><span class="xfl">CROSSFADE<br>TIME</span></div>');
+    const v = el('<span class="xfv"></span>'), show = () => (v.textContent = Math.abs(S.tl.fin - S.tl.fout) < 0.01 ? xtTxt(S.tl.fin) : 'IN ' + xtTxt(S.tl.fin) + ' · OUT ' + xtTxt(S.tl.fout));
+    const step = (d) => { const cur = Math.max(S.tl.fin, S.tl.fout), up = XT.filter((x) => x > cur + 1e-6), dn = XT.filter((x) => x < cur - 1e-6);
+      S.tl.fin = S.tl.fout = d > 0 ? (up.length ? up[0] : XT[XT.length - 1]) : (dn.length ? dn[dn.length - 1] : 0); save(); show(); const h = document.querySelector('tf-vis'); if (h && h.__mode) ui.build(h, h.__mode); };
+    const dn = B('◂', false, () => step(-1)), up = B('▸', false, () => step(1)); dn.setAttribute('aria-label', 'Shorter visual crossfade'); up.setAttribute('aria-label', 'Longer visual crossfade');
+    w.appendChild(dn); w.appendChild(v); w.appendChild(up); show(); parent.appendChild(w); return w; };
+
   ui.build = function (host, mode) {
     host.__mode = mode; const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     root.innerHTML = '<style>' + CSS + '</style>'; const box = el('<div class="col"></div>'); root.appendChild(box); ui.mode = mode; ui.box = box;
@@ -640,6 +658,7 @@
       side.appendChild(el('<span class="lbl">CHANGE ON THE BEAT</span>'));
       const d2 = el('<div style="display:flex;gap:4px;align-items:center"></div>'); side.appendChild(d2);
       d2.appendChild(B(S.tl.auto ? 'AUTO ON' : 'AUTO OFF', S.tl.auto, () => { S.tl.auto = !S.tl.auto; save(); ui.build(host, mode); })); d2.appendChild(sel(Object.keys(DIVS), S.tl.every, (x) => (S.tl.every = x)));
+      xfBox(side);
       const kn = el('<div style="display:flex;gap:2px"></div>'); side.appendChild(kn);
       knob(kn, 'FADE IN', () => S.tl.fin, (x) => (S.tl.fin = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
       knob(kn, 'FADE OUT', () => S.tl.fout, (x) => (S.tl.fout = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
@@ -647,10 +666,10 @@
     // FULL
     const top = el('<div class="tabs"></div>'); box.appendChild(top);
     for (const t of ['AUDIO', 'VISUALS', 'MODULATION', 'EQUATIONS', 'TIMELINE', 'PRESETS']) top.appendChild(B(t, S.tab === t, () => { S.tab = t; save(); ui.build(host, mode); }));
-    top.appendChild(el('<span style="flex:1"></span>'));
+    top.appendChild(el('<span style="flex:1"></span>')); xfBox(top);
     top.appendChild(B('▶ PLAY', playing, () => { playing = true; ui.build(host, mode); })); top.appendChild(B('■ STOP', !playing, () => { playing = false; ui.build(host, mode); }));
     top.appendChild(B('⚄ RANDOM', false, randomNow));
-    top.appendChild(el('<span class="stat" style="color:#7CFF6B;font-weight:800;font-size:12px;letter-spacing:.08em;margin-left:6px;min-width:190px"></span>'));
+    top.appendChild(el('<span class="stat" style="color:#7CFF6B;font-weight:800;font-size:12px;letter-spacing:.08em;margin-left:6px;min-width:0;flex:0 1 190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>'));
     const r1 = el('<div class="row"></div>'); box.appendChild(r1);
     const left = el('<div class="col" style="width:520px;flex:none"></div>'); r1.appendChild(left);
     left.appendChild(el('<div class="scrw" style="height:' + Math.round(516 / (ASP[S.out.aspect] || 16 / 9)) + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span><span class="camerr"></span></div>'));
@@ -700,7 +719,7 @@
       const tb = el('<div class="dk" style="padding:3px"><table><tr><th>LAYER</th><th>ON</th><th>ENGINE</th><th>OBJECT</th><th>OPACITY</th><th>BLEND</th><th>HUE +</th><th></th></tr></table></div>'); t.appendChild(tb); const T = tb.querySelector('table');
       c.layers.forEach((l, i) => { const tr = document.createElement('tr'); T.appendChild(tr); const td = (x) => { const d = document.createElement('td'); if (typeof x === 'string') d.innerHTML = x; else d.appendChild(x); tr.appendChild(d); return d; };
         td('<span style="color:#F2B200">L' + (i + 1) + '</span>'); const on = el('<span class="chk">' + (l.on ? '●' : '○') + '</span>'); on.onclick = () => { l.on = !l.on; save(); ui.build(host, mode); }; td(on);
-        td(sel(ENGS, l.eng, (x) => { l.eng = x; l.obj = ENG[x][0]; ui.build(host, mode); })); td(sel(ENG[l.eng], l.obj, (x) => (l.obj = x)));
+        td(sel(ENGS, l.eng, (x) => swapLook(i, x, ENG[x][0], host, mode))); td(sel(ENG[l.eng], l.obj, (x) => swapLook(i, l.eng, x, host, mode)));
         const op = el('<span class="num"></span>'), uo = () => (op.textContent = Math.round(l.op * 100) + ' %'); drag(op, () => l.op, (x) => (l.op = x), 0, 1, uo); uo(); td(op);
         td(sel(Object.keys(BLENDS), l.blend, (x) => (l.blend = x)));
         const hu = el('<span class="num"></span>'), uh = () => (hu.textContent = Math.round(l.hue) + '°'); drag(hu, () => l.hue, (x) => (l.hue = x), 0, 360, uh); uh(); td(hu);
