@@ -1282,8 +1282,10 @@ class Component extends DCLogic {
   val(id) { const d = DEFS.find((x) => x[0] === id), p = this.state.v[id]; return d[3] === 'f' ? skewV(d[4], d[5], d[7], p) : p; }
   setV(id, x) { this.setState({ v: { ...this.state.v, [id]: x } }); }
   roll(title) { if ((this.state.locks || {})[title]) return; this.setState(this.rollPatch(title, this.state.v)); }
-  // master RANDOM: every window whose dice is on and that is not locked, as one undo step (all dice start off)
-  rollAll() { const on = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'].filter((t) => (this.state.dice || {})[t] && !(this.state.locks || {})[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.glideTo({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'TURN A WINDOW DICE ON FIRST' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
+  // master RANDOM: every window whose dice is on and that is not locked, as one undo step.
+  // No dice on (the default): every window that is not locked (Geo: RANDOM must always change the sound)
+  rollAll() { const all = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'], lk = this.state.locks || {}, dc = this.state.dice || {};
+    const anyDice = all.some((t) => dc[t] && !lk[t]), on = all.filter((t) => (anyDice ? dc[t] : true) && !lk[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.glideTo({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') + (anyDice ? '' : ' (ALL UNLOCKED)') : 'EVERY WINDOW IS LOCKED' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
   // RANDOM applies at once (crossfade time lives in the VISUAL device, for visuals only)
   glideTo(p) { this.setState(p); }
   rollPatch(title, base) {
