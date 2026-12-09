@@ -1111,11 +1111,14 @@ const DEFS = [
   ['limiter', 'Limiter', 'out2', 'b', 0, 1, 1], ['mono', 'Mono', 'out2', 'b', 0, 1, 0], ['softClip', 'Soft clip', 'out2', 'b', 0, 1, 0], ['dcFilter', 'DC filter', 'out2', 'b', 0, 1, 1],
   ['mDisp', 'Meter display', 'meter', 'c', 0, 3, 2, -1, '', ['PEAK', 'RMS', 'PK+RMS', 'VU']], ['mHold', 'Peak hold', 'meter', 'c', 0, 3, 2, -1, '', ['OFF', '1 S', '3 S', 'INF']],
   ['scFreeze', 'Freeze', 'scope', 'b', 0, 1, 0], ['scSync', 'Trig sync', 'scope', 'b', 0, 1, 1], ['scHarm', 'Harmonics', 'scope', 'b', 0, 1, 1], ['scVec', 'Vector', 'scope', 'b', 0, 1, 1],
-  ['scTime', 'Time', 'scope', 'f', 1, 8, 2, -1, ' cyc'], ['scGain', 'Gain', 'scope', 'f', 0.25, 4, 1, 1, 'x'], ['scGlow', 'Persist', 'scope', 'f', 0, 100, 50, -1, ' %'], ['scInt', 'Intensity', 'scope', 'f', 20, 100, 90, -1, ' %'],
+  ['scTime', 'Time', 'scope', 'f', 1, 8, 2, -1, ' cyc'], ['scGain', 'Gain', 'scope', 'f', 0.25, 4, 1, 1, 'x'], ['scGlow', 'Persist', 'scope', 'f', 0, 100, 50, -1, ' %'], ['scInt', 'Intensity', 'scope', 'f', 20, 100, 90, -1, ' %'], ['scZoom', 'Wave zoom', 'scope', 'f', 1, 4, 1, -1, 'x'],
 ];
 const ENV_R = { dl: [0, 1000, 150], at: [0, 2000, 150], ho: [0, 1000, 150], de: [1, 4000, 400], re: [1, 25000, 600], vel: [0, 100, -1] };
 function skewP(mn, mx, c, v) { const f = (v - mn) / (mx - mn); if (c < 0 || f <= 0) return f; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return Math.exp(k * Math.log(f)); }
 function skewV(mn, mx, c, p) { if (c < 0 || p <= 0) return mn + (mx - mn) * p; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return mn + (mx - mn) * Math.exp(Math.log(p) / k); }
+// SCOPE "Wave zoom": enlarge a 240 x 60 display trace around its centre line, clipped to the screen
+const WZOOM = new Set(['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'LFO']);
+const zoomPts = (pts, z) => !pts || !(z > 1) ? pts : pts.trim().split(/\s+/).map((q) => { const [x, y] = q.split(','); return x + ',' + Math.max(1, Math.min(59, 30 + (+y - 30) * z)).toFixed(1); }).join(' ');
 const eV = (k, p) => skewV(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], p), eP = (k, v) => skewP(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], v);
 function shape(c, u, rising) {
   const slow = (x) => (Math.exp(4 * x) - 1) / (Math.exp(4) - 1), fast = (x) => (1 - Math.exp(-4 * x)) / (1 - Math.exp(-4));
@@ -1351,9 +1354,11 @@ class Component extends DCLogic {
   }
   geo() {
     const e = this.env(), amp = this.state.tab === 'amp', top = 18, bot = 270, x0 = 16, w = (p) => 20 + 130 * p;
-    const W = [amp ? w(e.dl) : 0, w(e.at), amp ? w(e.ho) : 0, w(e.de), 140, w(e.re)];
-    const X = [x0]; for (const v of W) X.push(X[X.length - 1] + v);
-    return { top, bot, X, W, ys: bot - (bot - top) * e.su };
+    const W0 = [amp ? w(e.dl) : 0, w(e.at), amp ? w(e.ho) : 0, w(e.de), 140, w(e.re)];
+    // stretch the whole envelope to fill the display (no empty part on the right, Geo); the scale is held while a point is dragged
+    const sc = this.state.drag && this._envSc ? this._envSc : (this._envSc = 968 / W0.reduce((a, b) => a + b, 0));
+    const W = W0.map((v) => v * sc), X = [x0]; for (const v of W) X.push(X[X.length - 1] + v);
+    return { top, bot, X, W, sc, ys: bot - (bot - top) * e.su };
   }
   knobCtl(id, label, getP, setP, text) {
     const clamp = (x) => Math.max(0, Math.min(1, x)), p = getP();
@@ -1418,7 +1423,9 @@ class Component extends DCLogic {
       return { powOn: !off, powName: (off ? 'Turn on ' : 'Turn off (mute) ') + title, powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), [title]: !off } }),
         numStyle: 'font-size: 12px; font-weight: 800; color: ' + (off ? '#FFE9E0' : '#1C1B19') + '; background: ' + (off ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (off ? '; box-shadow: 0 0 6px #D8261C99' : '') }; };
     const mod = (num, title, sub, flex, blocks, f) => { const g = gUI(title), off = !!(this.state.winOff || {})[title];
-      const bl = g.gHid ? blocks.map((b) => (b && b.hasScreen ? { ...b, hasScreen: false } : b)) : off ? blocks.map((b) => (b && b.hasScreen ? { ...b, pts: '0,30 240,30' } : b)) : blocks;
+      const wz = WZOOM.has(title) ? this.val('scZoom') : 1;
+      const bl = g.gHid ? blocks.map((b) => (b && b.hasScreen ? { ...b, hasScreen: false } : b)) : off ? blocks.map((b) => (b && b.hasScreen ? { ...b, pts: '0,30 240,30' } : b))
+        : wz > 1 ? blocks.map((b) => (b && b.hasScreen ? { ...b, pts: zoomPts(b.pts, wz) } : b)) : blocks;
       return { isMod: true, num, title, sub, blocks: bl, style: PANEL + 'flex: ' + flex, body: ROW, ...lockUI(title), ...g, ...powUI(title), ...(f || {}) }; };
     const A = { isArrow: true }, G = { isGap: true }, stack = (mods) => ({ isStack: true, mods });
     const oscA = wavePts(V.wave, 240, 60, 2, this.val('oaPhase') / 360, this.val('oaShape') / 100, this.val('oaBlend') / 100);
@@ -1441,8 +1448,8 @@ class Component extends DCLogic {
       for (let i = 0; i <= 120; i++) { const f = 20 * Math.pow(1000, i / 120), m = Math.max(1e-4, fn(f / fcs) * (1 + rs * 3 * Math.exp(-Math.pow((f - fcs) / (0.25 * fcs), 2)))), db = 20 * Math.log10(m);
         pts.push((i * 2).toFixed(1) + ',' + Math.max(2, Math.min(58, 18 - db * 40 / 36)).toFixed(1)); }
       return pts.join(' '); })();
-    const mixW = (() => { const P = (t) => t.trim().split(/\s+/).map((q) => q.split(',').map(Number)), xm = this.val('abMix') / 100, cv = V.mixCurve, gA = cv ? Math.cos(xm * Math.PI / 2) : 1 - xm, gB = cv ? Math.sin(xm * Math.PI / 2) : xm, lv = this.val('mixLevel') / 100;
-      return [oscA, oscB].map(P).reduce((a, b) => a.map((p, i) => [p[0], 30 + lv * (gA * (p[1] - 30) + gB * ((b[i] || p)[1] - 30))])).map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '); })();
+    const mixW = (() => { const P = (t) => t.trim().split(/\s+/).map((q) => q.split(',').map(Number)), xm = this.val('abMix') / 100, cv = V.mixCurve, gA = cv ? Math.cos(xm * Math.PI / 2) : 1 - xm, gB = (cv ? Math.sin(xm * Math.PI / 2) : xm) * this.val('obLevel') / 100, lv = this.val('mixLevel') / 100;
+      return [oscA, oscB].map(P).reduce((a, b) => a.map((p, i) => [p[0], 30 + lv * (gA * (p[1] - 30) + gB * ((b[i] || p)[1] - 30))])).map((p) => p[0].toFixed(1) + ',' + Math.max(1, Math.min(59, 30 + (p[1] - 30) * this.val('scZoom'))).toFixed(1)).join(' '); })();
     // noise trace
     const seed = Math.floor(this.state.phase * 400), nt = V.nzType, tilt = this.val('nzColor') / 100; let nz = '', acc = 0, prev = 0, pp = 0, sh = 0;
     for (let i = 0; i <= 160; i++) {
@@ -1487,7 +1494,7 @@ class Component extends DCLogic {
         }), { body: 'display: flex; flex-wrap: wrap; gap: 10px 6px; width: 696px', hasFxMenu: true, ...view('fxFull', 'EFFECTS') }), A,
         stack([mod('14', 'GRAPHIC EQ', '9 BAND', '1 0 auto', this.state.geqFull ? [blk([['geqOn', 96]], 100)] : [], { isGeq: true, body: 'display: flex; flex-direction: column-reverse; gap: 8px', ...view('geqFull', 'GRAPHIC EQ') }), mod('15', 'FX X/Y PADS', this.state.xyExp ? '6 PADS' : '2 PADS', '1 0 auto', [], { isXY: true, ...view('xyFull', 'FX X/Y PADS'), ...(() => { const v = view('xyExp', 'FX X/Y PADS'); return { hasExp: true, exp: v.full, expFlip: v.viewFlip, expStyle: v.viewStyle, expLens: v.viewLens, expName: this.state.xyExp ? 'Show 2 X/Y pads' : 'Expand to 6 X/Y pads' }; })() })]), A,
         stack([mod('16', 'OUTPUT', 'LEVEL · STEREO · LIMIT', '1 0 auto', this.state.outFull ? [blk(['pan', 'stWidth', 'ceiling', 'trim'], 136), blk([['limiter', 96], ['mono', 96], ['softClip', 96], ['dcFilter', 96]], 200)] : [blk(['pan', 'stWidth'], 136, { title: 'BASIC' }), blk([['limiter', 96]], 100)], { isOutFaders: true, ...view('outFull', 'OUTPUT') }), mod('17', 'LEVELS', 'SUB · MID · OUT · L/R', '1 0 auto', [], { isMeters: true, ...view('lvlFull', 'LEVELS') })]), G,
-        mod('18', 'SCOPE', 'WAVE · HARMONICS · STEREO', '1 0 auto', [], { isScope: true, sW: this.state.scFull ? '176px' : '84px', sCtls: (this.state.scFull ? ['scFreeze', 'scSync', 'scHarm', 'scVec', 'scTime', 'scGain', 'scGlow', 'scInt'] : ['scFreeze', 'scTime', 'scGain']).map((id) => ctl(D(id), 84)), ...view('scFull', 'SCOPE') }), G,
+        mod('18', 'SCOPE', 'WAVE · HARMONICS · STEREO', '1 0 auto', [], { isScope: true, sW: this.state.scFull ? '176px' : '84px', sCtls: (this.state.scFull ? ['scFreeze', 'scSync', 'scHarm', 'scVec', 'scTime', 'scGain', 'scGlow', 'scInt', 'scZoom'] : ['scFreeze', 'scTime', 'scGain', 'scZoom']).map((id) => ctl(D(id), 84)), ...view('scFull', 'SCOPE') }), G,
         mod('6', 'KEY · SCALE', 'NOTE QUANTISE', '1 0 auto', this.state.keyFull ? [blk([['scale', 0, 5]], 310), blk([['snap', 96], ['arpFollow', 96], 'transpose'], 310)] : [blk([stepKnob('key'), stepKnob('scale'), ['snap', 96]], 310, { title: 'BASIC' })], { isKeys: true, body: COL, ...view('keyFull', 'KEY · SCALE') }),
       ] },
     ];
@@ -1549,7 +1556,7 @@ class Component extends DCLogic {
     const moveEnv = (ev) => {
       const k = this.state.drag; if (!k || k.indexOf(':') >= 0) return;
       const r = ev.currentTarget.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 1000, y = (ev.clientY - r.top) / r.height * 300;
-      const gg = this.geo(), lvl = clamp((gg.bot - y) / (gg.bot - gg.top)), px = (i) => clamp((x - gg.X[i] - 20) / 130);
+      const gg = this.geo(), lvl = clamp((gg.bot - y) / (gg.bot - gg.top)), px = (i) => clamp(((x - gg.X[i]) / gg.sc - 20) / 130);
       if (k === 'dl') this.setEnv({ dl: px(0) }); if (k === 'at') this.setEnv({ at: px(1) }); if (k === 'ho') this.setEnv({ ho: px(2) });
       if (k === 'de') this.setEnv({ de: px(3), su: lvl }); if (k === 'su') this.setEnv({ su: lvl }); if (k === 're') this.setEnv({ re: px(5) });
     };
@@ -1848,7 +1855,7 @@ class Component extends DCLogic {
     // effects rack
     'crOn', 'crBits', 'crRate', 'crMix', 'psOn', 'psSemi', 'psFine', 'psMix', 'cbOn', 'cbFreq', 'cbFb', 'cbMix', 'rmOn', 'rmFreq', 'rmSpread', 'rmMix', 'rvOn', 'rvSize', 'rvDamp', 'rvMix', 'stOn', 'stRate', 'stRep', 'stMix', 'gtOn', 'gtRate', 'gtDepth', 'gtAtk', 'rfOn', 'rfType', 'rfCut', 'rfRes', 'cuOn', 'cuRate', 'cuDuty', 'cuMix', 'rvsOn', 'rvsLen', 'rvsFade', 'rvsMix', 'ddOn', 'ddTime', 'ddFb', 'ddTone', 'dlOn', 'dlDiv', 'dlFb', 'dlMix', 'tbOn', 'tbVowel', 'tbShift', 'tbMix', 'flOn', 'flRate', 'flFb', 'flMix', 'dcOn', 'dcDrive', 'dcSquash', 'dcMix', 'chOn', 'chRate', 'chDepth', 'chMix', 'phOn', 'phRate', 'phDepth', 'phMix', 'ottOn', 'ottDepth', 'ottTime'];
   // noise colour, graphic EQ and arpeggiator (real DSP since the fix round of 2026-12-09)
-  PLUGIN.push('nzType', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', 'nzRetrig', 'nzKey', 'geqOn',
+  PLUGIN.push('abMix', 'mixCurve', 'mixLevel', 'nzType', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', 'nzRetrig', 'nzKey', 'geqOn',
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => ['geq' + i, 'geqF' + i, 'geqQ' + i]),
     'arpOn', 'arpLatch', 'arpSync', 'arpMode', 'arpRate', 'arpOct', 'arpGate', 'arpSwing', 'arpVel', 'arpRatchet', 'arpProb', 'arpSteps');
   const D = {}; for (const d of DEFS) D[d[0]] = d;

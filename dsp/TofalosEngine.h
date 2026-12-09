@@ -34,6 +34,7 @@ struct Params {
     Wave wave = Wave::Saw; int unison = 7; float detuneCents = 12.f; float stereoWidth = 0.8f;
     float pulseWidth = 0.5f; float syncRatio = 2.5f;
     float oscBLevel = 0.f; int oscBOct = 0; int oscBSemi = 0; float oscBFine = 7.f; Wave oscBWave = Wave::Saw;
+    float abMix = 0.35f; bool mixEqPower = true; float mixLevel = 0.8f;   // A / B MIX device
     float oscBtoAFm = 0.f;      // linear FM index
     float ringLevel = 0.f;
     float subOscLevel = 0.f; int subOscOct = -1;   // square sub inside the filtered path
@@ -319,9 +320,18 @@ public:
             }
             mL *= uniGain * 1.414f; mR *= uniGain * 1.414f; monoA *= uniGain;
 
+            // A / B MIX: crossfade A against B (B at its OSC B level); normalised so the default mix (35 %, EQ power, 80 %) keeps the old level
+            float gA = 1.f, gB = 1.f;
+            if (p.mixOn) {
+                const float xm = std::clamp(p.abMix, 0.f, 1.f), lv = p.mixLevel / (0.8f * 0.8526f);
+                gA = (p.mixEqPower ? std::cos(xm * kPi * 0.5f) : 1.f - xm) * lv;
+                gB = (p.mixEqPower ? std::sin(xm * kPi * 0.5f) : xm) * p.mixLevel / (0.8f * 0.5225f);
+                mL *= gA; mR *= gA;
+            }
+
             // extra sources, mono
             const float subSq = subOsc.process(Wave::Square, f * std::exp2((float)p.subOscOct), sr, 0.5f, 1.f);
-            float extra = b * p.oscBLevel * 0.5f + monoA * b * p.ringLevel * 0.8f + subSq * p.subOscLevel * 0.5f
+            float extra = b * p.oscBLevel * 0.5f * gB + monoA * b * p.ringLevel * 0.8f + subSq * p.subOscLevel * 0.5f
                         ;
             float nL = 0.f, nR = 0.f;
             if (p.noiseOn && p.noiseLevel > 0.f) { noiseGen.process(p.noise, sr, f, nL, nR); nL *= p.noiseLevel * 0.5f; nR *= p.noiseLevel * 0.5f; }

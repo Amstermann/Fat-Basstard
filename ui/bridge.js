@@ -31,7 +31,7 @@
     // effects rack
     'crOn', 'crBits', 'crRate', 'crMix', 'psOn', 'psSemi', 'psFine', 'psMix', 'cbOn', 'cbFreq', 'cbFb', 'cbMix', 'rmOn', 'rmFreq', 'rmSpread', 'rmMix', 'rvOn', 'rvSize', 'rvDamp', 'rvMix', 'stOn', 'stRate', 'stRep', 'stMix', 'gtOn', 'gtRate', 'gtDepth', 'gtAtk', 'rfOn', 'rfType', 'rfCut', 'rfRes', 'cuOn', 'cuRate', 'cuDuty', 'cuMix', 'rvsOn', 'rvsLen', 'rvsFade', 'rvsMix', 'ddOn', 'ddTime', 'ddFb', 'ddTone', 'dlOn', 'dlDiv', 'dlFb', 'dlMix', 'tbOn', 'tbVowel', 'tbShift', 'tbMix', 'flOn', 'flRate', 'flFb', 'flMix', 'dcOn', 'dcDrive', 'dcSquash', 'dcMix', 'chOn', 'chRate', 'chDepth', 'chMix', 'phOn', 'phRate', 'phDepth', 'phMix', 'ottOn', 'ottDepth', 'ottTime'];
   // noise colour, graphic EQ and arpeggiator (real DSP since the fix round of 2026-12-09)
-  PLUGIN.push('nzType', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', 'nzRetrig', 'nzKey', 'geqOn',
+  PLUGIN.push('abMix', 'mixCurve', 'mixLevel', 'nzType', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', 'nzRetrig', 'nzKey', 'geqOn',
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => ['geq' + i, 'geqF' + i, 'geqQ' + i]),
     'arpOn', 'arpLatch', 'arpSync', 'arpMode', 'arpRate', 'arpOct', 'arpGate', 'arpSwing', 'arpVel', 'arpRatchet', 'arpProb', 'arpSteps');
   const D = {}; for (const d of DEFS) D[d[0]] = d;

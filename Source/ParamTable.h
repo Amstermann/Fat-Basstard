@@ -107,6 +107,10 @@ inline const std::vector<ParamDef>& paramTable() {
         // output
         { "midLevel", "Mid level", S::Master, K::Float, 0, 100, 60, 1, -1, {}, " %", [](Params& p, float v) { p.midLevel = v / 100.f; } },
         { "master", "Master", S::Master, K::Float, 0, 100, 70, 1, -1, {}, " %", [](Params& p, float v) { p.master = v / 100.f; } },
+        // A / B MIX device
+        { "abMix", "A / B mix", S::OscB, K::Float, 0, 100, 35, 1, -1, {}, " %", [](Params& p, float v) { p.abMix = v / 100.f; } },
+        { "mixCurve", "Mix curve", S::OscB, K::Choice, 0, 1, 1, 1, -1, { "Linear", "EQ power" }, "", [](Params& p, float v) { p.mixEqPower = v > 0.5f; } },
+        { "mixLevel", "Mix level", S::OscB, K::Float, 0, 100, 80, 1, -1, {}, " %", [](Params& p, float v) { p.mixLevel = v / 100.f; } },
         // noise colour (NOISE device)
         { "nzType", "Noise type", S::OscB, K::Choice, 0, 7, 0, 1, -1, { "White", "Pink", "Brown", "Blue", "Violet", "Grey", "Crackle", "Digital" }, "", [](Params& p, float v) { p.noise.type = (int)v; } },
         { "nzColor", "Noise tilt", S::OscB, K::Float, -100, 100, 0, 1, -1, {}, " %", [](Params& p, float v) { p.noise.tilt = v / 100.f; } },

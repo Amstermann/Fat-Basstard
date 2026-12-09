@@ -127,7 +127,7 @@
       all.push(byT.INSTRUMENT); }
     this.rackMods = all;
     const device = (m) => {
-      const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || (moved ? 'compact' : 'graph'), sw = { ...viewSw(m, v), rv: v };
+      const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || (t === 'LEVELS' ? 'full' : moved ? 'compact' : 'graph'), sw = { ...viewSw(m, v), rv: v };
       // keep the window's own BASIC / FULL view in step with the rack view (one flip, after this render)
       if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) queueMicrotask(() => m.viewFlip());
       // GRAPH: INSTRUMENT and VISUAL look like every other device (name + switch left, display in the centre column)
@@ -140,7 +140,8 @@
       // COMPACT / FULL: the window exactly as designed (its BASIC or FULL view), centred on the faceplate
       return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, ...this.rackScreenTop(m, this.rackShape(m, X)), style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
     };
-    const inRack = ORDER.filter((t) => byT[t] && t !== 'LEVELS' && (monOpen ? t !== 'SCOPE' : true));
+    // LEVELS lives in the monitor panel; with the panel closed it joins the rack while SCOPE is in FULL view (Geo)
+    const inRack = ORDER.filter((t) => byT[t] && (t !== 'LEVELS' || (!monOpen && views.SCOPE === 'full')) && (monOpen ? t !== 'SCOPE' : true));
     const devList = inRack.map((t) => device(byT[t]));
     const rail = 'box-sizing: border-box; border-left: 16px solid #8A8578; border-right: 16px solid #8A8578; background: #151412; padding: 6px 4px; gap: 4px; ';
     const dark = 'box-sizing: border-box; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 8px; gap: 10px; ';
