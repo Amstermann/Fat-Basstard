@@ -27,24 +27,40 @@ if RACK:
     # narrower window: keep the header on one line
     xdc = sub1(xdc, 'letter-spacing: .18em; color: {{th.text}}">BASS SYNTH · HEAVY DUTY', 'letter-spacing: .18em; white-space: nowrap; color: {{th.text}}">RACK · BASS SYNTH')
     xdc = sub1(xdc, 'min-width: 260px; font-size: 13px;', 'min-width: 100px; font-size: 13px;')
-    BAR = ('<div style="display: flex; align-items: center; gap: 10px; padding: 0 20px 10px; flex-wrap: wrap">'
-        '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin-right: 8px">RACK</span>'
-        '<button class="tf-btn" onClick="{{rackSidesFlip}}" aria-pressed="{{rackSidesOn}}" style="{{rackSidesStyle}}">{{rackSidesTxt}}</button>'
-        '<span style="font-size: 13px; font-weight: 800; letter-spacing: .14em; color: #9A937F; margin-left: 14px">ALL DEVICES</span>'
-        '<button class="tf-btn" onClick="{{rackAllFull}}" style="{{rackAllStyle}}">FULL</button>'
-        '<button class="tf-btn" onClick="{{rackAllGraph}}" style="{{rackAllStyle}}">GRAPH</button>'
-        '<button class="tf-btn" onClick="{{rackAllMin}}" style="{{rackAllStyle}}">MIN</button>'
-        '<sc-if value="{{rackIoShow}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; font-weight: 800; letter-spacing: .14em; color: #9A937F; margin-left: auto">OUTPUT MODE</span>'
-        '<sc-for list="{{ioModes}}" as="io"><button class="tf-btn" onClick="{{io.pick}}" aria-pressed="{{io.on}}" style="{{io.style}}">{{io.lbl}}</button></sc-for></sc-if></div>\n')
+    BAR = ('<div style="display: flex; align-items: center; gap: 8px; padding: 0 20px 10px; flex-wrap: wrap">'
+        '<button class="tf-btn" onClick="{{rackMonFlip}}" aria-pressed="{{rackMonOn}}" style="{{rackMonStyle}}">{{rackMonTxt}}</button>'
+        '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin: 0 8px 0 18px">RACK VIEW</span>'
+        '<button class="tf-btn" onClick="{{rackAll}}" style="{{rackAllStyle}}">UNFOLD ALL</button>'
+        '<button class="tf-btn" onClick="{{rackNone}}" style="{{rackAllStyle}}">FOLD ALL</button>'
+        '<button class="tf-btn" onClick="{{rackManyFlip}}" aria-pressed="{{rackManyOn}}" style="{{rackManyStyle}}">KEEP MANY OPEN</button>'
+        '<span style="flex: 1"></span>'
+        '<sc-for list="{{rackShows}}" as="rs"><button class="tf-btn" onClick="{{rs.pick}}" aria-pressed="{{rs.on}}" style="{{rs.style}}">{{rs.lbl}}</button></sc-for>'
+        '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin: 0 8px 0 40px">I / O</span>'
+        '<button class="tf-btn" onClick="{{ioBasic}}" style="{{ioBasicStyle}}">BASIC</button>'
+        '<button class="tf-btn" onClick="{{ioFullPick}}" style="{{ioFullStyle}}">FULL</button></div>\n')
     xdc = sub1(xdc, '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"',
         BAR + '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"')
-    RV = ('<sc-if value="{{%s.hasRv}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Rack view" style="{{%s.rvBox}}">'
-        '<button class="tf-btn" onClick="{{%s.rvFull}}" aria-pressed="{{%s.rvFullOn}}" style="{{%s.rvFullStyle}}">FULL</button>'
-        '<button class="tf-btn" onClick="{{%s.rvGraph}}" aria-pressed="{{%s.rvGraphOn}}" style="{{%s.rvGraphStyle}}">GRAPH</button>'
-        '<button class="tf-btn" onClick="{{%s.rvMin}}" aria-pressed="{{%s.rvMinOn}}" style="{{%s.rvMinStyle}}">MIN</button></div></sc-if>')
+    FOLD = ('<sc-if value="{{%s.hasFold}}" hint-placeholder-val="{{ false }}"><button class="tf-btn" onClick="{{%s.foldFlip}}" aria-pressed="{{%s.foldOpen}}" '
+        'aria-label="{{%s.foldName}}" title="{{%s.foldName}}" style="{{%s.foldStyle}}">{{%s.foldTxt}}</button></sc-if>')
     for m in ('m', 'm2'):
         xdc = sub1(xdc, '<span style="{{%s.viewLens}}">FULL</span></button>\n</sc-if>' % m,
-            '<span style="{{%s.viewLens}}">DETAIL</span></button>\n</sc-if>\n' % m + RV % ((m,) * 11))
+            '<span style="{{%s.viewLens}}">DETAIL</span></button>\n</sc-if>\n' % m + FOLD % ((m,) * 7))
+    # green faceplate / monitor displays: rects + polylines in one svg
+    xdc = sub1(xdc, '<sc-if value="{{b.hasScreen}}" hint-placeholder-val="{{ false }}">',
+        '<sc-if value="{{b.hasDisp}}" hint-placeholder-val="{{ false }}"><svg viewBox="{{b.vb}}" width="100%" height="{{b.dh}}" preserveAspectRatio="none" '
+        'style="display: block; border-radius: 4px; background: #0B140B; border: 2px solid #000; box-shadow: inset 0 0 0 1px #2A4A2A" role="img">'
+        '<sc-for list="{{b.rects}}" as="r"><rect x="{{r.x}}" y="{{r.y}}" width="{{r.w}}" height="{{r.h}}" fill="{{r.fill}}" onClick="{{r.pick}}"></rect></sc-for>'
+        '<sc-for list="{{b.lines}}" as="ln"><polyline points="{{ln.pts}}" fill="none" stroke="{{ln.col}}" stroke-width="2.2" vector-effect="non-scaling-stroke"></polyline></sc-for></svg></sc-if>\n'
+        '<sc-if value="{{b.hasScreen}}" hint-placeholder-val="{{ false }}">')
+    # envelope / output faders as faceplate controls
+    xdc = sub1(xdc, '<sc-if value="{{c.isKnob}}" hint-placeholder-val="{{ true }}">',
+        '<sc-if value="{{c.isFader}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; align-items: center; gap: 2px; width: 52px">'
+        '<svg class="tf-f" viewBox="0 0 80 170" width="40" height="92" tabIndex="0" role="slider" aria-label="{{c.name}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{c.pct}}" style="touch-action: none; cursor: ns-resize" onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{endDrag}}" onKeyDown="{{c.key}}">'
+        '<path d="M54 12 h-6 M54 43 h-6 M54 74 h-6 M54 105 h-6 M54 136 h-6 M54 164 h-6" stroke="#1C1B19" stroke-width="2"></path><rect x="33" y="8" width="6" height="160" rx="3" fill="#000"></rect>'
+        '<g transform="{{c.capT}}"><path d="M12 -11 h26 l12 11 l-12 11 h-26 z" fill="#1C1B19"></path><line x1="16" y1="0" x2="36" y2="0" stroke="#F2B200" stroke-width="3"></line></g></svg>'
+        '<span style="font-size: 12px; font-weight: 800">{{c.label}}</span>'
+        '<span style="background: #1C1B19; color: #F2B200; font-weight: 700; font-size: 11px; padding: 0 3px; border-radius: 2px; min-width: 44px; text-align: center">{{c.text}}</span></div></sc-if>\n'
+        '<sc-if value="{{c.isKnob}}" hint-placeholder-val="{{ true }}">')
     # right panel: I/O rows (jacks) are drawn inside the stacked-window copy
     xdc = sub1(xdc, '<div style="{{m2.style}}">', '<div data-rk="{{m2.rk}}" style="{{m2.style}}">')
     xdc = sub1(xdc, '<div style="{{m2.body}}">',
@@ -58,7 +74,7 @@ script = re.search(r'<script type="text/x-dc" data-dc-script[^>]*>(.*?)</script>
 script = script.replace("'0 0 auto'", "'1 1 auto'").replace("'1 1 0'", "'1 1 auto'")
 if RACK:
     script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
-    script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts)), ...this.rackBar(),')
+    script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
     script = sub1(script, '\n  renderVals() {', '\n' + (ui / 'rack.js').read_text(encoding='utf-8') + '  renderVals() {')
 bridge = (ui / 'bridge.js').read_text(encoding='utf-8')
 if RACK: bridge = sub1(bridge, 'const BW = 3100;', 'const BW = %d;' % W)

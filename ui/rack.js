@@ -1,67 +1,135 @@
-  // ---- RACK EDITION (Tofalos Rack)
-  // Middle: the rack. Every window is a full-width device with 3 view states: FULL (whole panel), GRAPH (strip with its
-  // green display in the centre, one column of displays) and MIN (thin 1U strip: number, name, switches).
-  // Left side panel: info and visual feedback (scope, levels, keyboard, arpeggiator).
-  // Right side panel: I/O jacks of every device, each row as tall as its device (visual only, no audio routing yet).
-  // The SIDE PANELS switch turns both side panels on/off; when off, the left panel's devices go into the rack.
-  rackUnits(units) {
-    const st = this.state, sides = st.rackSides !== false, LEFT = ['SCOPE', 'LEVELS', 'KEY · SCALE', 'ARPEGGIATOR'];
-    const views = st.rackView || { 'OSC A': 'full', 'FILTER': 'full', 'ENVELOPES': 'full' };
+  // ---- RACK EDITION (Tofalos Rack), drawn after the R08+ v3 board:
+  //  * middle: the rack. Every device is a faceplate: controls left | ONE green display in the centre | controls right.
+  //    The display column sits at the same x on every device, so the rack shows one column of green screens.
+  //    FOLD gives a 1U strip (name, display, two small knobs); UNFOLD gives the full faceplate. KEEP MANY OPEN.
+  //  * left: dark MONITOR panel (scope, LED levels, keyboard, sequencer; SCOPE / KEYS / LEDS / SEQ choose what shows).
+  //    Closed, it is a thin strip and its info moves onto faceplates: a SCOPE device, LED bars on OUTPUT, keyboard on
+  //    KEY · SCALE, sequencer on ARPEGGIATOR.
+  //  * right: I/O panel, one row per device at the device's height (rackAlign), BASIC / FULL jacks (visual only).
+  rackUnits(units, X) {
+    const st = this.state, monOpen = st.rackMon !== false, DW = 360, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
+    const open = st.rackOpen || { 'OSC A': true, 'FILTER': true, 'ENVELOPES': true }, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
-    const PANELR = 'box-sizing: border-box; background: linear-gradient(160deg, #F7BE12 0%, #EBAA00 60%, #D99A00 100%); border: 3px solid #1C1B19; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(255,236,160,.35); min-width: 0; ';
-    const SPECIAL = { isEnv: false, isMix: false, isXY: false, isGeq: false, isKeys: false, isOutFaders: false, isMeters: false, isScope: false, isArp: false, hasView: false, hasExp: false, hasG: false };
-    const vBtn = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#9A937F') + '; border: 0; border-radius: 2px; height: 100%; padding: 0 7px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .08em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
-    const viewSw = (title, v) => ({ hasRv: true, rvBox: 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 22px; padding: 2px; box-sizing: border-box; display: flex; gap: 2px; flex: none; margin: -4px 0 -4px -4px',
-      rvFullStyle: vBtn(v === 'full'), rvGraphStyle: vBtn(v === 'graph'), rvMinStyle: vBtn(v === 'min'), rvFullOn: v === 'full', rvGraphOn: v === 'graph', rvMinOn: v === 'min',
-      rvFull: () => this.setRackView(title, 'full'), rvGraph: () => this.setRackView(title, 'graph'), rvMin: () => this.setRackView(title, 'min') });
-    const device = (m) => {
-      const v = views[m.title] || (LEFT.includes(m.title) && !sides ? 'full' : 'graph'), sw = viewSw(m.title, v), rk = { rk: m.title, rv: v };
-      if (v === 'full') return { ...m, ...sw, ...rk, style: PANELR + 'padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px' };
-      if (v === 'min') return { ...m, ...SPECIAL, ...sw, ...rk, sub: '', blocks: [], body: 'display: none', style: PANELR + 'padding: 7px 14px 4px; display: flex; flex-direction: column; height: 40px' };
-      const sb = (m.blocks || []).find((b) => b && b.hasScreen), off = !!(st.winOff || {})[m.title];
-      const mini = { style: 'display: flex; flex-direction: column; width: 360px; flex: none', grid: 'display: none', ctls: [], hasScreen: true, pts: off || !sb ? '0,30 240,30' : sb.pts, screenLabel: m.title + ' display', hasSel: false, hasTitle: false };
-      return { ...m, ...SPECIAL, ...sw, ...rk, sub: '', blocks: [mini], body: 'display: flex; justify-content: center',
-        style: PANELR + 'padding: 4px 14px; display: grid; grid-template-columns: 1fr 360px 1fr; align-items: center; column-gap: 14px; height: 76px' };
+    const byT = Object.fromEntries(all.map((m) => [m.title, m]));
+    const ORDER = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'ENVELOPES', 'LFO', 'ARPEGGIATOR', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'SCOPE', 'LEVELS', 'OUTPUT', 'KEY · SCALE'];
+    const SPECIAL = { isEnv: false, isMix: false, isXY: false, isGeq: false, isKeys: false, isOutFaders: false, isMeters: false, isScope: false, isArp: false, hasView: false, hasExp: false };
+    const PANELR = 'box-sizing: border-box; background: linear-gradient(160deg, #F7BE12 0%, #EBAA00 60%, #D99A00 100%); border: 2px solid #1C1B19; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,236,160,.35); min-width: 0; ';
+    // ---- green displays (svg drawn from rects + polylines)
+    const G = '#7CFF6B', dim = '#163016';
+    const gridR = (w, h) => [1, 2, 3].map((i) => ({ x: (w * i / 4).toFixed(1), y: 0, w: 0.6, h, fill: '#1F3A1F' })).concat([{ x: 0, y: h / 2, w, h: 0.6, fill: '#1F3A1F' }]);
+    const disp = (o, h) => ({ hasDisp: true, vb: o.vb || '0 0 240 60', dh: h, rects: o.rects || [], lines: o.lines || [], ctls: [], grid: 'display: none', hasScreen: false, hasSel: false, hasTitle: false,
+      style: 'display: flex; flex-direction: column; width: ' + DW + 'px; flex: none; justify-self: center' });
+    const wave = (pts) => ({ rects: gridR(240, 60), lines: [{ pts: pts || '0,30 240,30', col: G }] });
+    const ledCol = (i, n) => (i < n * 0.6 ? G : i < n * 0.85 ? '#FFB43A' : '#FF4A2A');
+    const leds = (vals, n) => { const r = [], bw = 240 / vals.length; vals.forEach((v, j) => { const lit = Math.round(Math.max(0, Math.min(1, v || 0)) * n);
+      for (let i = 0; i < n; i++) r.push({ x: (j * bw + bw * 0.18).toFixed(1), y: (60 - (i + 1) * 60 / n + 0.6).toFixed(1), w: (bw * 0.64).toFixed(1), h: (60 / n - 1.2).toFixed(1), fill: i >= lit ? dim : ledCol(i, n) }); }); return { rects: r }; };
+    const hled = (v) => { const r = [], n = 32, lit = Math.round(Math.max(0, Math.min(1, v || 0)) * n); for (let i = 0; i < n; i++) r.push({ x: (i * 7.5 + 0.6).toFixed(1), y: 18, w: 6.3, h: 24, fill: i >= lit ? dim : ledCol(i, n) }); return { rects: r }; };
+    const steps = () => ({ rects: (X.arpSteps || []).map((s, i) => ({ x: (i * 15 + 0.8).toFixed(1), y: s.acc ? 6 : 16, w: 13.4, h: s.acc ? 48 : 38, fill: i === X.curStep ? G : s.on ? '#F2B200' : '#2E2A20' })) });
+    const keys = () => ({ vb: '0 0 300 70', rects: ((X.kb || {}).keys || []).map((k) => ({ x: k.x, y: 0, w: k.w, h: k.h, fill: k.fill, pick: k.pick })) });
+    const scope = () => ({ vb: '0 0 400 260', rects: gridR(400, 260), lines: [{ pts: X.trace || '', col: G }] });
+    const envW = () => { const p = (X.envPts || []).map((q) => [+q[0], +q[1]]); if (!p.length) return wave(); const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      return wave(p.map((q) => ((q[0] - x0) / Math.max(1, x1 - x0) * 236 + 2).toFixed(1) + ',' + ((q[1] - y0) / Math.max(1, y1 - y0) * 52 + 4).toFixed(1)).join(' ')); };
+    const PADC = ['#22C3F2', '#F2489E', '#9BE62A', '#FF7A1A', '#A77BFF', '#F3EFE4'];
+    const xy = () => ({ rects: gridR(240, 60).concat((st.xy || []).slice(0, st.xyExp ? 6 : 2).map((a, i) => ({ x: (30 + i * 36).toFixed(1), y: 26, w: 8, h: 8, fill: PADC[i] }))) });
+    const lv = X.levels || {};
+    const scr = (m) => { const b = (m.blocks || []).find((q) => q && q.hasScreen); return wOff[m.title] ? '0,30 240,30' : b ? b.pts : ''; };
+    const dispFor = (t, m, big) => {
+      if (t === 'ENVELOPES') return envW();
+      if (t === 'ARPEGGIATOR') return steps();
+      if (t === 'KEY · SCALE') return keys();
+      if (t === 'OUTPUT') return big ? leds([lv.sub, lv.mid, lv.fx, lv.L, lv.R], 15) : hled(Math.max(lv.L || 0, lv.R || 0));
+      if (t === 'LEVELS') return leds([lv.sub, lv.mid, lv.fx, lv.L, lv.R], 15);
+      if (t === 'EFFECTS' || t === 'GRAPHIC EQ') return hled(lv.fx);
+      if (t === 'SCOPE') return scope();
+      if (t === 'FX X/Y PADS') return xy();
+      return wave(scr(m));
     };
-    const left = sides ? all.filter((m) => LEFT.includes(m.title)) : [], dev = all.filter((m) => !sides || !LEFT.includes(m.title));
-    const devList = dev.map(device), leftList = left.map((m) => ({ ...m, style: PANELR + 'padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px' }));
-    const rail = 'box-sizing: border-box; border-left: 14px solid #8A8578; border-right: 14px solid #8A8578; background: #151412; padding: 8px 6px; gap: 6px; ';
-    const side = 'box-sizing: border-box; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 8px 6px; gap: 6px; ';
+    // ---- controls for a faceplate: knobs / switches / faders of the window, split left and right of the display
+    const ctlsOf = (m) => {
+      if (m.title === 'ENVELOPES') return (X.faders || []).map((f) => ({ ...f, isFader: true }));
+      const c = []; for (const b of m.blocks || []) if (b && b.ctls) c.push(...b.ctls);
+      if (m.title === 'OUTPUT') return (X.outFaders || []).map((f) => ({ ...f, isFader: true })).concat(c);
+      if (m.title === 'SCOPE') return X.scopeCtls || [];
+      return m.title === 'EFFECTS' ? c.filter((q) => q.isKnob) : c;
+    };
+    const side = (ctls, extra, z) => ({ style: 'display: flex; flex-direction: column; min-width: 0; flex: none' + (extra || ''), grid: 'display: flex; flex-wrap: wrap; gap: 6px 6px; align-items: flex-end; align-content: center' + (z ? '; zoom: ' + z : ''),
+      ctls, hasScreen: false, hasSel: false, hasTitle: false });
+    const foldBtn = (title, isOpen) => ({ hasFold: true, foldTxt: isOpen ? '▴ FOLD' : '▾ UNFOLD', foldName: (isOpen ? 'Fold ' : 'Unfold ') + title, foldOpen: isOpen,
+      foldStyle: 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 22px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; flex: none; cursor: pointer; margin: -4px 0 -4px -4px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: ' + (isOpen ? '#FFB43A' : '#C9C2AE'),
+      foldFlip: () => { const many = this.state.rackMany !== false, cur = this.state.rackOpen || open; this.setState({ rackOpen: many ? { ...cur, [title]: !isOpen } : { [title]: !isOpen } }); } });
+    const FROM = { SCOPE: 'SCOPE FROM MONITOR', OUTPUT: 'LED BARS FROM MONITOR', 'KEY · SCALE': 'KEYBOARD FROM MONITOR', ARPEGGIATOR: 'SEQUENCER FROM MONITOR' };
+    const big = (t) => !monOpen && (t === 'OUTPUT' || t === 'SCOPE');
+    const device = (m) => {
+      const t = m.title, moved = !monOpen && !!FROM[t], isOpen = open[t] !== undefined ? !!open[t] : moved;
+      const f = foldBtn(t, isOpen), d = dispFor(t, m, big(t)), c = ctlsOf(m), sel = (m.blocks || []).find((b) => b && b.hasSel);
+      if (!isOpen) {
+        const small = c.filter((q) => q.isKnob).slice(0, 2);
+        return { ...m, ...SPECIAL, ...f, hasG: false, rk: t, sub: moved ? FROM[t] : '', blocks: [disp(d, 50), side(small, '; justify-self: start', 0.6)], body: 'display: contents',
+          style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
+      }
+      const half = Math.ceil(c.length / 2), L = side(c.slice(0, half), '; justify-self: end'), R = side(c.slice(half), '; justify-self: start');
+      if (sel) { Object.assign(L, Object.fromEntries(Object.entries(sel).filter(([k]) => k.startsWith('sel'))), { hasSel: true }); L.style = 'display: flex; flex-direction: row; gap: 10px; align-items: center; min-width: 0; flex: none; justify-self: end'; }
+      const h = t === 'SCOPE' ? 220 : big(t) ? 200 : t === 'ENVELOPES' ? 170 : 130;
+      return { ...m, ...SPECIAL, ...f, rk: t, sub: moved ? FROM[t] : m.sub, blocks: [L, disp(d, h), R], body: 'display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px',
+        style: PANELR + 'padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px' };
+    };
+    const inRack = ORDER.filter((t) => byT[t] && t !== 'LEVELS' && (monOpen ? t !== 'SCOPE' : true));
+    const devList = inRack.map((t) => device(byT[t]));
+    const rail = 'box-sizing: border-box; border-left: 16px solid #8A8578; border-right: 16px solid #8A8578; background: #151412; padding: 6px 4px; gap: 4px; ';
+    const dark = 'box-sizing: border-box; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 8px; gap: 10px; ';
     const mods = [];
-    if (sides) mods.push({ isStack: true, mods: leftList, sf: '0 0 auto; ' + side }, { isGap: true });
+    if (monOpen) mods.push({ isStack: true, mods: this.monitorPanel(X, disp, scope, leds, keys, steps, lv, show), sf: '0 0 470px; ' + dark }, { isGap: true });
+    else mods.push({ isStack: true, sf: '0 0 46px; ' + dark + 'padding: 4px', mods: [{ isMod: true, rk: 'MONCLOSED', num: '▸', title: 'MONITOR · CLOSED', sub: '', blocks: [], body: 'display: none', hasLock: false, hasG: false, hasView: false, hasExp: false, hasFold: false,
+      powFlip: () => this.setState({ rackMon: true }), powOn: false, powName: 'Open the monitor panel', numStyle: 'font-size: 14px; font-weight: 800; color: #1C1B19; background: #F2B200; border: 2px solid #000; border-radius: 3px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit',
+      style: 'display: flex; flex-direction: column; color: #F2B200' }] }, { isGap: true });
     mods.push({ isStack: true, mods: devList, sf: '1 1 auto; ' + rail });
-    if (sides) mods.push({ isGap: true }, { isStack: true, mods: devList.map((d) => this.ioRow(d)), sf: '0 0 300px; ' + side });
+    mods.push({ isGap: true }, { isStack: true, mods: devList.map((d) => this.ioRow(d)), sf: '0 0 340px; ' + dark + 'padding: 6px 4px; gap: 4px; ' });
     if (!this.rackAlignTimer) this.rackAlignTimer = setInterval(() => this.rackAlign(), 150);
     return [{ mods }];
   }
-  setRackView(title, v) { this.setState({ rackView: { ...(this.state.rackView || { 'OSC A': 'full', 'FILTER': 'full', 'ENVELOPES': 'full' }), [title]: v } }); }
-  // right panel row for one device: its jacks (outputs on dark plates), same height as the device (rackAlign)
+  // dark MONITOR panel: what you see and hear (the controls are on the faceplates)
+  monitorPanel(X, disp, scope, leds, keys, steps, lv, show) {
+    const sec = (title, sub, blocks) => ({ isMod: true, num: '', title, sub, blocks, body: 'display: flex; flex-direction: column; gap: 6px', hasLock: false, hasG: false, hasView: false, hasExp: false, hasFold: false, powFlip: null,
+      numStyle: 'display: none', style: 'display: flex; flex-direction: column; gap: 6px; color: #F2B200; border-bottom: 1px solid #34322C; padding-bottom: 10px' });
+    const harm = { rects: (X.harmAmps || []).map((a, i) => ({ x: (i * 15 + 1).toFixed(1), y: (60 - 56 * a).toFixed(1), w: 12, h: (56 * a).toFixed(1), fill: '#7CFF6B' })) };
+    const W = (d) => ({ ...d, style: 'display: flex; flex-direction: column; width: 100%' });
+    const out = [sec('MONITOR', '', [])];
+    if (show.scope) out.push(sec('SCOPE', '', [W(disp(scope(), 200)), W(disp(harm, 56))]));
+    if (show.leds) out.push(sec('LEVELS', '', [W(disp(leds([lv.sub, lv.mid, lv.fx, lv.L, lv.R], 20), 200))]));
+    if (show.keys) out.push(sec('KEYBOARD', '', [W(disp(keys(), 110))]));
+    if (show.seq) out.push(sec('SEQUENCER', '', [W(disp(steps(), 70))]));
+    return out;
+  }
+  // right panel row for one device: its jacks (outputs on dark plates); FULL adds every modulation input
   ioRow(d) {
-    const J = { 'OSC A': ['OUT', '>FM IN', '>PITCH'], 'A / B MIX': ['>A IN', '>B IN', 'OUT'], 'OSC B': ['OUT', 'FM OUT', '>PITCH'], 'NOISE': ['OUT'], 'SUB': ['OUT', '>PITCH'],
-      'DRIVE': ['>IN', 'OUT', '>AMT'], 'FILTER': ['>IN', 'OUT', '>CUT CV', '>RES CV'], 'ENVELOPES': ['AMP', 'FILT', '>GATE'], 'LFO': ['OUT', '>RATE', '>RESET'], 'PITCH · GLIDE': ['PITCH', '>GLIDE'],
-      'EFFECTS': ['>IN', 'OUT', '>MIX'], 'GRAPHIC EQ': ['>IN', 'OUT'], 'FX X/Y PADS': ['X', 'Y'], 'OUTPUT': ['>IN', 'L', 'R', 'SUB', 'MID'], 'ARPEGGIATOR': ['GATE', 'PITCH', '>CLOCK'],
-      'SCOPE': ['>IN'], 'LEVELS': ['>IN'], 'KEY · SCALE': ['PITCH', '>IN'] }[d.title] || [];
-    const jacks = J.map((j) => { const inp = j[0] === '>'; return { lbl: inp ? j.slice(1) : j, plate: 'display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 1px 4px; border-radius: 3px; min-width: 38px; background: ' + (inp ? 'transparent' : '#0B0B0A'),
+    const full = !!this.state.ioFull;
+    const J = { 'OSC A': ['OUT', '>FM IN'], 'A / B MIX': ['OUT'], 'OSC B': ['OUT', 'FM OUT'], 'NOISE': ['OUT'], 'SUB': ['OUT'], 'PITCH · GLIDE': ['PITCH'],
+      'DRIVE': ['>IN', 'OUT'], 'FILTER': ['>IN', 'OUT', '>CUT CV'], 'ENVELOPES': ['AMP', 'FILT'], 'LFO': ['OUT'], 'ARPEGGIATOR': ['GATE'], 'EFFECTS': ['>IN', 'OUT'],
+      'GRAPHIC EQ': ['>IN', 'OUT'], 'FX X/Y PADS': ['X', 'Y'], 'SCOPE': ['>IN', 'OUT'], 'OUTPUT': ['MAIN'], 'KEY · SCALE': ['PITCH'] }[d.title] || [];
+    const JF = { 'OSC A': ['>PITCH', '>SHAPE', '>SYNC'], 'A / B MIX': ['>A IN', '>B IN', '>XFADE'], 'OSC B': ['>PITCH', '>SHAPE'], 'NOISE': ['>LEVEL'], 'SUB': ['>PITCH'], 'PITCH · GLIDE': ['>GLIDE'],
+      'DRIVE': ['>AMT'], 'FILTER': ['>RES CV', 'LP OUT', 'HP OUT'], 'ENVELOPES': ['>GATE', 'INV'], 'LFO': ['>RATE', '>RESET', 'INV'], 'ARPEGGIATOR': ['PITCH', '>CLOCK'], 'EFFECTS': ['>MIX', 'SEND', '>RET'],
+      'OUTPUT': ['L', 'R', 'SUB', 'MID', 'FX'], 'KEY · SCALE': ['>IN'] }[d.title] || [];
+    const jacks = J.concat(full ? JF : []).map((j) => { const inp = j[0] === '>'; return { lbl: inp ? j.slice(1) : j, plate: 'display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 1px 3px; border-radius: 3px; min-width: 34px; flex: none; background: ' + (inp ? 'transparent' : '#0B0B0A'),
       ring: inp ? '#C9C2AE' : '#F2B200' }; });
-    const off = !!(this.state.winOff || {})[d.title];
-    return { isMod: true, isIO: true, rk: 'io:' + d.title, num: d.num, title: d.title, sub: '', blocks: [], jacks, body: 'display: none',
-      numStyle: (d.numStyle || '').replace(/color: #1C1B19/, 'color: #C9C2AE').replace('border: 2px solid #1C1B19', 'border: 2px solid #7A7464'), powFlip: d.powFlip, powOn: !off, powName: d.powName, hasLock: false, hasG: false, hasView: false, hasExp: false, hasRv: false,
-      style: 'box-sizing: border-box; background: #23221F; border: 2px solid #34322C; border-radius: 4px; display: flex; gap: 4px 10px; overflow: hidden; color: #C9C2AE; ' + (d.rv === 'min' ? 'flex-direction: row; align-items: center; padding: 0 8px' : 'flex-direction: column; padding: 4px 8px') };
+    return { isMod: true, isIO: true, rk: 'io:' + d.title, num: '', title: d.title, sub: '', blocks: [], jacks, body: 'display: none', powFlip: null,
+      numStyle: 'display: none', hasLock: false, hasG: false, hasView: false, hasExp: false, hasFold: false,
+      style: 'box-sizing: border-box; background: #23221F; border: 1px solid #34322C; border-radius: 3px; display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 8px; overflow: hidden; color: #9A937F' };
   }
   // keep every I/O row exactly as tall as its device
   rackAlign() {
     for (const io of document.querySelectorAll('[data-rk^="io:"]')) {
-      const dev = document.querySelector('[data-rk="' + io.getAttribute('data-rk').slice(3).replace(/"/g, '\\"') + '"]'); if (!dev) continue;
-      const z = 1, h = dev.offsetHeight / z + 'px'; if (io.style.height !== h) io.style.height = h;
+      const dev = document.querySelector('[data-rk="' + io.getAttribute('data-rk').slice(3) + '"]'); if (!dev) continue;
+      const h = dev.offsetHeight + 'px'; if (io.style.height !== h) io.style.height = h;
     }
   }
   rackBar() {
-    const st = this.state, sides = st.rackSides !== false, mode = st.ioMode || 0;
-    const titles = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'DRIVE', 'FILTER', 'ENVELOPES', 'ARPEGGIATOR', 'LFO', 'PITCH · GLIDE', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'OUTPUT', 'LEVELS', 'SCOPE', 'KEY · SCALE'];
-    const B = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#C9C2AE') + '; border: 2px solid #000; border-radius: 3px; height: 30px; padding: 0 12px; font-family: inherit; font-size: 14px; font-weight: 800; letter-spacing: .1em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
-    const all = (v) => () => this.setState({ rackView: Object.fromEntries(titles.map((t) => [t, v])) });
-    const MODES = ['MONO', 'STEREO', 'STEREO + FX', 'DRY + FX', 'SUB / MID', 'MULTI-OUT'];
-    return { rackSidesStyle: B(sides) + '; min-width: 150px', rackSidesTxt: sides ? 'SIDE PANELS ON' : 'SIDE PANELS OFF', rackSidesOn: sides, rackSidesFlip: () => this.setState({ rackSides: !sides }),
-      rackAllStyle: B(false), rackAllFull: all('full'), rackAllGraph: all('graph'), rackAllMin: all('min'), rackIoShow: sides,
-      ioModes: MODES.map((m, i) => ({ lbl: m, style: B(i === mode) + '; height: 26px; font-size: 12px; padding: 0 8px', pick: () => this.setState({ ioMode: i }), on: i === mode })) };
+    const st = this.state, mon = st.rackMon !== false, many = st.rackMany !== false, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true }, ioF = !!st.ioFull;
+    const titles = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'DRIVE', 'FILTER', 'ENVELOPES', 'ARPEGGIATOR', 'LFO', 'PITCH · GLIDE', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'OUTPUT', 'SCOPE', 'KEY · SCALE'];
+    const B = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#C9C2AE') + '; border: 2px solid #000; border-radius: 3px; height: 28px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: .1em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
+    const tg = (k) => ({ lbl: { scope: 'SCOPE', keys: 'KEYS', leds: 'LEDS', seq: 'SEQ' }[k], on: !!show[k], style: B(!!show[k]), pick: () => this.setState({ rackShow: { ...show, [k]: !show[k] } }) });
+    return { rackMonStyle: B(mon), rackMonTxt: mon ? '◂ MONITOR' : '▸ MONITOR', rackMonOn: mon, rackMonFlip: () => this.setState({ rackMon: !mon }),
+      rackAllStyle: B(false), rackAll: () => this.setState({ rackOpen: Object.fromEntries(titles.map((t) => [t, true])) }), rackNone: () => this.setState({ rackOpen: Object.fromEntries(titles.map((t) => [t, false])) }),
+      rackManyStyle: B(many), rackManyOn: many, rackManyFlip: () => this.setState({ rackMany: !many }),
+      rackShows: ['scope', 'keys', 'leds', 'seq'].map(tg), ioBasicStyle: B(!ioF), ioFullStyle: B(ioF), ioBasic: () => this.setState({ ioFull: false }), ioFullPick: () => this.setState({ ioFull: true }) };
   }
