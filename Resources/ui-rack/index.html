@@ -2220,9 +2220,9 @@ class Component extends DCLogic {
   const KEY = 'tofalosVis1';
   const S = (() => { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     const d = { cur: clone(FACTORY[0]), bands: BANDS.map((_, i) => ({ sens: 0.5, smooth: 0.3, thr: 0.05, atk: 5, rel: i < 2 ? 160 : 220, gain: 0 })),
-      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], tab: 'MODULATION', band: 1, eqOn: true };
+      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], tab: 'MODULATION', band: 1, eqOn: true, pad: { hx: 0, hy: 1, ax: 0.5, ay: 0.5 } };
     if (!(s && s.cur && s.bands)) return d;
-    const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) } };
+    const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) }, pad: { ...d.pad, ...(s.pad || {}) } };
     if (typeof o.tl.every === 'number') o.tl.every = { 4: '1 BAR', 8: '2 BARS', 16: '4 BARS', 32: '8 BARS', 64: '16 BARS' }[o.tl.every] || '4 BARS';
     if (o.tl.mode === 'CROSSFADE') o.tl.mode = 'FADE'; return o; })();
   let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }, 300); };
@@ -2327,7 +2327,16 @@ class Component extends DCLogic {
   function size() { const w = RES[S.out.q] || 640, h = Math.round(w / (ASP[S.out.aspect] || 16 / 9)); if (w === W && h === H && scA.acc.width === w) return;
     W = w; H = h; for (const sc of [scA, tr && tr.sc]) if (sc) for (const c of [sc.acc, sc.tmp]) { c.width = W; c.height = H; }
     for (const c of [lay, cm, chn]) { c.width = W; c.height = H; } fr.width = 200; fr.height = Math.round(200 * H / W); }
-  const pal = (t, h) => { const o = h / 360; return [127.5 + 127.5 * Math.cos(TAU * (t + o)), 127.5 + 127.5 * Math.cos(TAU * (t + o + 0.33)), 127.5 + 127.5 * Math.cos(TAU * (t + o + 0.67))]; };
+  // X/Y pads. HUE FAMILY: X = family (red .. yellow .. green .. cyan .. blue .. magenta), Y = width (bottom = one family, top = every colour).
+  // ATMOSPHERE: X = calm .. intense (speed, spin, turbulence, flashes), Y = dark + misty .. bright + clear. Neutral = HUE top-left, ATMOSPHERE centre.
+  let PW = 1;
+  const famHue = (h) => ((1 - S.pad.hx) * 360 + h * PW) % 360;
+  function atmo(v) { const e = (S.pad.ax - 0.5) * 2, a = (S.pad.ay - 0.5) * 2, f = Math.pow(2, e * 1.2);
+    v.speed *= f; v.spin *= f; v.turb = clamp(v.turb + e * 0.35, 0, 1); v.warp = clamp(v.warp + Math.max(0, e) * 0.25, 0, 1);
+    v.flash = clamp(v.flash * (1 + Math.max(0, e)), 0, 1); v.burst = clamp(v.burst + Math.max(0, e) * 0.3, 0, 1);
+    v.bright = clamp(v.bright * (1 + a * (a < 0 ? 0.7 : 0.45)), 0.2, 2); v.contrast = clamp(v.contrast * (1 + a * 0.3), 0.5, 2); v.glow = clamp(v.glow + a * 0.2, 0, 1);
+    if (a < 0) { v.blur = clamp(v.blur - a * 3, 0, 6); v.echo = clamp(v.echo - a * 0.05, 0, 0.98); } return v; }
+  const pal = (t0, h) => { const o = h / 360, t = PW > 0.99 ? t0 : (t0 - Math.floor(t0) - 0.5) * PW; return [127.5 + 127.5 * Math.cos(TAU * (t + o)), 127.5 + 127.5 * Math.cos(TAU * (t + o + 0.33)), 127.5 + 127.5 * Math.cos(TAU * (t + o + 0.67))]; };
   const col = (t, h, a) => { const c = pal(t, h); return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a == null ? 1 : a) + ')'; };
   const nz = (x, y, t) => Math.sin(x * 1.7 + Math.sin(y * 1.3 + t)) * Math.cos(y * 1.1 + Math.sin(x * 0.7 - t));
   const specAt = (u) => { const x = clamp(u, 0, 1) * 6, i = Math.floor(x), f = x - i; return lerp(A.band[i] || 0, A.band[Math.min(6, i + 1)] || 0, f * f * (3 - 2 * f)); };
@@ -2457,12 +2466,12 @@ class Component extends DCLogic {
     acc = sc.acc; parts = sc.parts; tracers = sc.tracers; stars = sc.stars;
     for (const [l, op0] of layersList) { const op = op0; if (!l.on || op <= 0.001) continue;
       cL.setTransform(1, 0, 0, 1, 0, 0); cL.globalCompositeOperation = 'source-over'; cL.globalAlpha = 1; cL.filter = 'none'; cL.clearRect(0, 0, W, H);
-      engine(cL, l, v, t, (v.hue + (l.hue || 0)) % 360);
+      engine(cL, l, v, t, famHue(v.hue + (l.hue || 0)));
       // kaleido replaces what it mirrors; every other layer uses its blend mode
       sc.cAcc.globalAlpha = op; sc.cAcc.globalCompositeOperation = l.eng === 'KALEIDO' ? 'source-over' : BLENDS[l.blend] || 'source-over';
       sc.cAcc.drawImage(lay, 0, 0); sc.cAcc.globalAlpha = 1; sc.cAcc.globalCompositeOperation = 'source-over'; }
     if (cam.video) { const l = { on: true, eng: 'CAMERA', obj: S.cam.fx, blend: S.cam.blend };
-      cL.setTransform(1, 0, 0, 1, 0, 0); cL.globalCompositeOperation = 'source-over'; cL.globalAlpha = 1; cL.clearRect(0, 0, W, H); engine(cL, l, v, t, v.hue % 360);
+      cL.setTransform(1, 0, 0, 1, 0, 0); cL.globalCompositeOperation = 'source-over'; cL.globalAlpha = 1; cL.clearRect(0, 0, W, H); engine(cL, l, v, t, famHue(v.hue));
       sc.cAcc.globalAlpha = S.cam.mix; sc.cAcc.globalCompositeOperation = BLENDS[S.cam.blend] || 'screen'; sc.cAcc.drawImage(lay, 0, 0); sc.cAcc.globalAlpha = 1; sc.cAcc.globalCompositeOperation = 'source-over'; }
     sc.parts = parts;
   }
@@ -2565,11 +2574,11 @@ class Component extends DCLogic {
       if (AB.a && AB.b && AB.k > 0) { base = numBlend(AB.a.base, AB.b.base, AB.k); layersList = AB.a.layers.map((l) => [l, l.op * (1 - AB.k)]).concat(AB.b.layers.map((l) => [l, l.op * AB.k])); }
       if (tr && tr.mode === 'MORPH') { const k = clamp((tn - tr.t0) / tr.fin, 0, 1), kk = smooth(k);
         if (k >= 1) tr = null; else { base = numBlend(tr.from.base, base, kk); layersList = tr.from.layers.map((l) => [l, l.op * (1 - kk)]).concat(layersList.map(([l, o]) => [l, o * kk])); } }
-      let v = modulate(base, cur.mods, t, dt, scA.ms); v = runEq(v, t, frame); ui.v = v;
+      PW = 0.06 + 0.94 * S.pad.hy; let v = modulate(base, cur.mods, t, dt, scA.ms); v = atmo(runEq(v, t, frame)); ui.v = v;
       let aNew = 1;
       if (tr && tr.sc) { const e = tn - tr.t0, ki = tr.fin > 0.02 ? clamp(e / tr.fin, 0, 1) : 1, ko = tr.fout > 0.02 ? clamp(e / tr.fout, 0, 1) : 1;
         if (ki >= 1 && ko >= 1) { recycle(tr.sc); tr = null; }
-        else { const vo = modulate(tr.from.base, tr.from.mods, t, dt, tr.sc.ms); render(vo, t, tr.from.layers.map((l) => [l, l.op]), tr.sc); list.push([tr.sc, 1 - smooth(ko), vo]);
+        else { const vo = atmo(modulate(tr.from.base, tr.from.mods, t, dt, tr.sc.ms)); render(vo, t, tr.from.layers.map((l) => [l, l.op]), tr.sc); list.push([tr.sc, 1 - smooth(ko), vo]);
           aNew = smooth(ki); ui.fade = [ki, ko]; if (tr.mode === 'ZOOM') v = { ...v, zoom: clamp(v.zoom * (1 + (1 - aNew) * 0.8), 0.5, 2) }; } }
       render(v, t, layersList, scA); list.push([scA, aNew, v]); frame++;
       if (host && host.shadowRoot) present(host.shadowRoot.querySelector('canvas.scr'), list, ui.mode !== 'full');
@@ -2606,6 +2615,25 @@ class Component extends DCLogic {
   const fmt = (x, dec) => (Math.abs(x) >= 100 || dec === 0 ? Math.round(x) : x.toFixed(dec == null ? 2 : dec));
   const ui = { v: base0() };
   // generic drag control: el gets value via get(), writes via set(), range lo..hi
+  function xyPad(parent, title, sz, bg, xl, yl, kx, ky, neutral) {
+    const d = el('<div class="col" style="gap:2px;width:' + sz + 'px"><span class="lbl" style="display:flex;justify-content:space-between"><span>' + title + '</span><span class="pv" style="color:#3A2C00"></span></span>'
+      + '<div class="xyp" title="drag to move · double-click = neutral" style="position:relative;width:' + sz + 'px;height:' + sz + 'px;border:2px solid #1C1B19;border-radius:4px;background:' + bg + ';cursor:crosshair;touch-action:none;overflow:hidden">'
+      + '<span style="position:absolute;left:4px;bottom:2px;font-size:10px;font-weight:800;color:#fff;text-shadow:0 0 3px #000">' + xl[0] + '</span><span style="position:absolute;right:4px;bottom:2px;font-size:10px;font-weight:800;color:#fff;text-shadow:0 0 3px #000">' + xl[1] + '</span>'
+      + '<span style="position:absolute;left:4px;top:2px;font-size:10px;font-weight:800;color:#fff;text-shadow:0 0 3px #000">' + yl + '</span>'
+      + '<i style="position:absolute;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid #fff;border-radius:50%;background:#1C1B19;box-shadow:0 0 0 2px #000,0 0 8px #fff"></i></div></div>');
+    const pad = d.querySelector('.xyp'), dot = pad.querySelector('i'), pv = d.querySelector('.pv');
+    const upd = () => { dot.style.left = (S.pad[kx] * 100) + '%'; dot.style.top = ((1 - S.pad[ky]) * 100) + '%'; pv.textContent = Math.round(S.pad[kx] * 100) + ' · ' + Math.round(S.pad[ky] * 100); };
+    const at = (e) => { const b = pad.getBoundingClientRect(); S.pad[kx] = clamp((e.clientX - b.left) / b.width, 0, 1); S.pad[ky] = clamp(1 - (e.clientY - b.top) / b.height, 0, 1); upd(); };
+    pad.addEventListener('pointerdown', (e) => { if (e.detail > 1) return; e.preventDefault(); pad.setPointerCapture(e.pointerId); ui.dragging = true; at(e);
+      const mv = (ev) => at(ev), up = () => { pad.removeEventListener('pointermove', mv); pad.removeEventListener('pointerup', up); ui.dragging = false; save(); };
+      pad.addEventListener('pointermove', mv); pad.addEventListener('pointerup', up); });
+    pad.addEventListener('dblclick', () => { S.pad[kx] = neutral[0]; S.pad[ky] = neutral[1]; upd(); save(); });
+    d.__upd = upd; upd(); parent.appendChild(d); return d; }
+  function pads(parent, sz) {
+    const HUE = 'linear-gradient(to bottom, rgba(255,255,255,.28), rgba(0,0,0,0) 45%, rgba(20,20,20,.55)), linear-gradient(to right, hsl(0,90%,52%), hsl(50,90%,52%), hsl(110,80%,45%), hsl(180,85%,45%), hsl(230,85%,58%), hsl(290,80%,55%), hsl(360,90%,52%))';
+    const ATM = 'linear-gradient(to right, rgba(40,90,160,.55), rgba(255,60,30,.55)), linear-gradient(to top, #0b0f18, #f4eccf)';
+    ui.pads = [xyPad(parent, 'HUE FAMILY', sz, HUE, ['RED', 'MAGENTA'], '▲ ALL · ▼ ONE FAMILY', 'hx', 'hy', [0, 1]),
+      xyPad(parent, 'ATMOSPHERE', sz, ATM, ['CALM', 'INTENSE'], '▲ BRIGHT · ▼ DARK + MISTY', 'ax', 'ay', [0.5, 0.5])]; }
   function drag(el, get, set, lo, hi, after) {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); ui.dragging = true; const y0 = e.clientY, v0 = get();
       const mv = (ev) => { const k = (ev.shiftKey ? 0.2 : 1) * (y0 - ev.clientY) / 160; set(clamp(v0 + k * (hi - lo), lo, hi)); after && after(); };
@@ -2631,6 +2659,7 @@ class Component extends DCLogic {
     if (mode === 'compact') {
       const r = el('<div class="row" style="align-items:center"></div>'); box.appendChild(r);
       r.appendChild(el('<div class="scrw" style="flex:1;height:' + scrH + 'px"><canvas class="scr"></canvas><span class="hud"></span><span class="hudr"></span></div>'));
+      const pc = el('<div class="col" style="gap:4px"></div>'); r.appendChild(pc); pads(pc, 128);
       const side = el('<div class="col" style="width:236px"></div>'); r.appendChild(side);
       const d1 = el('<div style="display:flex;gap:4px"></div>'); side.appendChild(el('<span class="lbl">DISPLAY</span>')); side.appendChild(d1);
       d1.appendChild(B('▣ WINDOW', !fsEl, () => ui.fs(false))); d1.appendChild(B('⛶ FULL SCREEN', !!fsEl, () => ui.fs(true)));
@@ -2691,7 +2720,10 @@ class Component extends DCLogic {
         const lv = el('<td><span data-lv="' + i + '" style="display:inline-block;height:8px;background:#7CFF6B;width:0"></span></td>'); tr.appendChild(lv); });
       t.appendChild(el('<div class="note" style="margin-top:4px">The analysis listens to this plugin\'s own output (after the effects). Band centres are fixed: 40 · 100 · 250 · 630 Hz · 1.6 · 4 · 10 kHz.</div>')); },
     VISUALS(t, host, mode) { const c = S.cur;
-      t.innerHTML = '<div class="sec">ENGINES · LAYERS (top to bottom = drawn first to last)</div>';
+      t.innerHTML = '<div class="sec">COLOUR + ATMOSPHERE · X/Y PADS over every look (double-click a pad = neutral)</div>';
+      const pr = el('<div class="row" style="gap:16px;align-items:flex-start"></div>'); t.appendChild(pr); pads(pr, 170);
+      pr.appendChild(el('<div class="note" style="max-width:420px;align-self:center">HUE FAMILY: left to right picks the colour family (red, yellow, green, cyan, blue, magenta); up = every colour of the look, down = only that family.<br><br>ATMOSPHERE: left = calm and slow, right = intense (speed, spin, turbulence, flashes); up = bright and clear, down = dark and misty (blur, longer trails). Centre = the look as made.</div>'));
+      const layers = () => { t.appendChild(el('<div class="sec" style="margin-top:6px">ENGINES · LAYERS (top to bottom = drawn first to last)</div>'));
       const tb = el('<div class="dk" style="padding:3px"><table><tr><th>LAYER</th><th>ON</th><th>ENGINE</th><th>OBJECT</th><th>OPACITY</th><th>BLEND</th><th>HUE +</th><th></th></tr></table></div>'); t.appendChild(tb); const T = tb.querySelector('table');
       c.layers.forEach((l, i) => { const tr = document.createElement('tr'); T.appendChild(tr); const td = (x) => { const d = document.createElement('td'); if (typeof x === 'string') d.innerHTML = x; else d.appendChild(x); tr.appendChild(d); return d; };
         td('<span style="color:#F2B200">L' + (i + 1) + '</span>'); const on = el('<span class="chk">' + (l.on ? '●' : '○') + '</span>'); on.onclick = () => { l.on = !l.on; save(); ui.build(host, mode); }; td(on);
@@ -2700,7 +2732,7 @@ class Component extends DCLogic {
         td(sel(Object.keys(BLENDS), l.blend, (x) => (l.blend = x)));
         const hu = el('<span class="num"></span>'), uh = () => (hu.textContent = Math.round(l.hue) + '°'); drag(hu, () => l.hue, (x) => (l.hue = x), 0, 360, uh); uh(); td(hu);
         const x = el('<span class="chk">✕</span>'); x.onclick = () => { c.layers.splice(i, 1); save(); ui.build(host, mode); }; td(c.layers.length > 1 ? x : ''); });
-      if (c.layers.length < 4) { const tr = el('<tr><td colspan="8" style="text-align:left"><span class="chk">+ add layer</span></td></tr>'); tr.querySelector('.chk').onclick = () => { c.layers.push(L('WAVEFORM', 'RING', 0.8, 'ADD')); save(); ui.build(host, mode); }; T.appendChild(tr); }
+      if (c.layers.length < 4) { const tr = el('<tr><td colspan="8" style="text-align:left"><span class="chk">+ add layer</span></td></tr>'); tr.querySelector('.chk').onclick = () => { c.layers.push(L('WAVEFORM', 'RING', 0.8, 'ADD')); save(); ui.build(host, mode); }; T.appendChild(tr); } };
       const cg = el('<div style="margin-top:6px"><div class="sec">CAMERA · mixed over every look (effects react to DETAIL, WARP and the bass; a look can also have its own CAMERA layer)</div><div class="row" style="align-items:flex-end;flex-wrap:wrap"></div></div>'); t.appendChild(cg); const cr = cg.lastChild;
       const cc = el('<div class="col"><span class="lbl">CAMERA</span><div style="display:flex;gap:4px;align-items:center"></div></div>'); cr.appendChild(cc);
       cc.lastChild.appendChild(B(cam.video ? 'CAMERA ON' : 'CAMERA OFF', !!cam.video, () => { if (cam.video) { camStop(); ui.build(host, mode); } else camStart(); }));
@@ -2712,7 +2744,8 @@ class Component extends DCLogic {
       const cb = el('<div class="col"><span class="lbl">MIX MODE</span></div>'); cr.appendChild(cb); cb.appendChild(sel(Object.keys(BLENDS), S.cam.blend, (x) => (S.cam.blend = x)));
       t.appendChild(el('<div class="sec" style="margin-top:6px">VISUAL CONTROLS · base values (modulation and equations move them from here)</div>'));
       const kr = el('<div class="kr"></div>'); t.appendChild(kr); ui.knobs = [];
-      for (const d of DEST) ui.knobs.push(knob(kr, d[1], () => c.base[d[0]], (x) => (c.base[d[0]] = d[5] === 0 ? Math.round(x) : x), d[2], d[3], (x) => fmt(x, d[5]), d[4])); },
+      for (const d of DEST) ui.knobs.push(knob(kr, d[1], () => c.base[d[0]], (x) => (c.base[d[0]] = d[5] === 0 ? Math.round(x) : x), d[2], d[3], (x) => fmt(x, d[5]), d[4]));
+      layers(); },
     MODULATION(t, host, mode) { const c = S.cur;
       t.innerHTML = '<div class="sec">MODULATION MATRIX · ANY AUDIO SOURCE → ANY VISUAL PARAMETER (drag numbers, double-click resets)</div>';
       const tb = el('<div class="dk" style="padding:3px"><table><tr>' + ['#', 'ON', 'SOURCE', 'DESTINATION', 'AMOUNT', 'MIN', 'MAX', 'CURVE', 'ATTACK', 'RELEASE', 'SMOOTH', 'THRESH', 'INV', 'RAND', 'RATE', 'NOW', ''].map((h) => '<th>' + h + '</th>').join('') + '</tr></table></div>');
