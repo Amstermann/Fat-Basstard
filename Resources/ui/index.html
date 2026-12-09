@@ -1852,12 +1852,12 @@ class Component extends DCLogic {
     if (J) {
       if (autoZ === null || Math.abs(z - autoZ) > 0.004) wantZ = z;   // a size the person (or the host) chose
       const sw = (window.screen && window.screen.availWidth) || 0;
-      if (sw > 300) { const nz = Math.min(wantZ, Math.max(BW > 2500 ? 0.4 : 0.7, Math.floor((sw - 24) / BW * 100) / 100));
+      if (sw > 300) { const fw = window.__tfBase || BW, nz = Math.min(wantZ, Math.max(fw > 2500 ? 0.4 : 0.7, Math.floor((sw - 24) / fw * 100) / 100));
         autoZ = nz; if (Math.abs(nz - z) > 0.004) { c.setState({ uiSize: nz }); return; } }
     }
     const h = Math.ceil(root.getBoundingClientRect().height / (parseFloat(root.style.zoom) || 1));
     const w = Math.round(BW * z), hz = Math.round(h * z), key = w + 'x' + hz;
-    if (h > 0 && key !== lastSize) { lastSize = key; lastZoom = z; call('setSize', w, hz); }
+    if (h > 0 && key !== lastSize) { lastSize = key; lastZoom = z; call('setSize', w, hz, z); }
   }
   let sentOrder = '';
   const sent = {}; let fromHost = false, lastZoom = null, lastT = -1, ready = false;
@@ -1903,7 +1903,21 @@ class Component extends DCLogic {
   if (J) {
     J.backend.addEventListener('params', (m) => applyFromPlugin(c, m));
     J.backend.addEventListener('audio', (a) => { c.visAudio = a; c.visAudioT = performance.now(); });   // VISUAL device analysis
-    J.backend.addEventListener('hostSize', ({ w }) => { const z = Math.max(0.3, Math.min(1.5, w / BW)); fromHost = true; lastZoom = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
+    J.backend.addEventListener('hostSize', ({ w }) => {
+      // rack: dragging the edge wider keeps the zoom and widens the rack in the middle; narrower than the rack's own width zooms out
+      const base = window.__tfBase;
+      if (base && c.rackX) {
+        const z0 = c.state.uiSize || 1, sw = (window.screen && window.screen.availWidth) || 99999;
+        if (w >= Math.round(base * z0) - 2) {
+          const x = Math.max(0, Math.min(Math.floor((sw - 24) / z0 - base), Math.round(w / z0 - base)));
+          lastSize = ''; if (x !== c.rackX()) { try { localStorage.setItem('tofalosRackX', String(x)); } catch (e) {} c.setState({ rackX: x }); } else fitWindow(c);
+          return;
+        }
+        if (c.rackX() !== 0) { try { localStorage.setItem('tofalosRackX', '0'); } catch (e) {} c.state.rackX = 0; }
+        const z = Math.max(0.3, Math.min(1.5, w / base)); fromHost = true; lastZoom = z; wantZ = z; lastSize = ''; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; });
+        return;
+      }
+      const z = Math.max(0.3, Math.min(1.5, w / BW)); fromHost = true; lastZoom = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
     call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && Array.isArray(r.fxOrder) && r.fxOrder.length === (c.state.fxOrder || []).length) { sentOrder = r.fxOrder.join(','); c.noHist = true; c.setState({ fxOrder: r.fxOrder }); c.noHist = false; } if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
     if (document.fonts) document.fonts.ready.then(() => { if (ready) { lastSize = ''; fitWindow(c); } });
   } else ready = true;

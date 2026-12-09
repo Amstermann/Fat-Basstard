@@ -131,6 +131,14 @@ RACK_CSS = '''
 /* ENVELOPES header: AMP ENV / FILTER ENV in the middle, FULL · COMPACT · GRAPH on the right like every device */
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) > div:first-child{position:relative;min-height:38px}
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) > div:first-child > div:last-child:not([style*="height: 22px"]){position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% - 2px))}
+/* ENVELOPES (COMPACT): the BASIC line under the display, as wide as the display */
+[data-rk="ENVELOPES"][data-rv="compact"] svg[aria-label="Envelope curve"]{margin-bottom:24px}
+[data-rk="ENVELOPES"][data-rv="compact"] div:has(> svg[aria-label="Envelope curve"]){position:relative}
+[data-rk="FX X/Y PADS"][data-rv="compact"] > div:nth-child(2){flex-wrap:wrap !important;row-gap:4px !important}
+[data-rk="FX X/Y PADS"][data-rv="compact"] > div:nth-child(2)::before{content:"BASIC";flex:0 0 480px;margin:0 calc(50% - 240px);font-size:12px;font-weight:800;letter-spacing:.12em;border-bottom:2px solid #1C1B19;padding-bottom:2px}
+[data-rk="ENVELOPES"][data-rv="compact"] div:has(> svg[aria-label="Envelope curve"])::after{content:"BASIC";position:absolute;left:50%;transform:translateX(-50%);top:150px;width:480px;font-size:12px;font-weight:800;letter-spacing:.12em;border-bottom:2px solid #1C1B19;padding-bottom:2px}
+/* A / B MIX: the CROSSFADE label centred over the fader */
+[data-rk="A / B MIX"] div[style*="width: 220px"] > span:first-child{text-align:center}
 /* the 6 faders centred under the envelope display, VELOCITY on the right */
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"]{display:grid !important;grid-template-columns:92px repeat(6, minmax(0, 1fr)) 92px;justify-items:center;align-items:end}
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"] > div:first-child{grid-column:2}

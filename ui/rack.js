@@ -8,6 +8,8 @@
   //  * right: I/O panel, one row per device at the device's height (rackAlign), BASIC / FULL jacks (visual only).
   // rack widths (Geo: as narrow as possible for small screens): MONITOR | DEVICES | I/O
   rackWidths() { return { mon: 380, dev: 860, io: 270 }; }
+  // extra width (design px) the person gave the window by dragging its edge; kept between sessions
+  rackX() { if (this.state.rackX === undefined) { let x = 0; try { x = +localStorage.getItem('tofalosRackX') || 0; } catch (e) {} this.state.rackX = Math.max(0, Math.min(4000, Math.round(x))); } return this.state.rackX; }
   rackUnits(units, X) {
     const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon !== false, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
     const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
@@ -112,7 +114,7 @@
     const arrL = { txt: monOpen ? '◂' : '▸', name: monOpen ? 'Close the monitor panel (left)' : 'Open the monitor panel (left)', flip: () => this.setState({ rackMon: !monOpen }) };
     const arrR = { txt: ioOn ? '▸' : '◂', name: ioOn ? 'Close the I/O panel (right)' : 'Open the I/O panel (right)', flip: () => this.setState({ rackIO: !ioOn }) };
     // Geo: the window keeps its width; the rack in the middle grows into the space of a closed side panel
-    const devW = RW.dev + (monOpen ? 0 : RW.mon + 14) + (ioOn ? 0 : RW.io + 14);
+    const devW = RW.dev + (monOpen ? 0 : RW.mon + 14) + (ioOn ? 0 : RW.io + 14) + this.rackX();
     if (devOn) mods.push({ isStack: true, mods: devList, arrows: true, arrL, arrR, arrStyle: AS, sf: '0 0 ' + devW + 'px; max-width: ' + devW + 'px; ' + rail });
     if (ioOn) mods.push({ isGap: true }, { isStack: true, mods: devList.map((d) => this.ioRow(d)), sf: '0 0 ' + RW.io + 'px; ' + dark + 'padding: 6px 4px; gap: 4px; ' });
     while (mods.length && mods[0].isGap) mods.shift(); while (mods.length && mods[mods.length - 1].isGap) mods.pop();
@@ -201,7 +203,13 @@
   // Geo: in COMPACT / FULL every wave display has the same size (480 x 60) and sits centred on top of its faceplate;
   // the controls follow underneath, centred
   rackScreenTop(m, r) {
-    const bs = r.blocks || m.blocks || []; if (!bs.some((b) => b && b.hasScreen)) return r;
+    const bs = r.blocks || m.blocks || [];
+    if (!bs.some((b) => b && b.hasScreen)) {
+      if (m.full || !bs.length || ['ENVELOPES', 'SCOPE'].includes(m.title)) return r;
+      return { ...r, blocks: [{ hasTitle: true, title: 'BASIC', ctls: [], grid: 'display: none', hasScreen: false, hasSel: false,
+        style: 'display: flex; flex-direction: column; order: -1; flex: 0 0 100%; grid-column: 1 / -1; justify-self: stretch; box-sizing: border-box; padding: 0 calc(50% - 240px); margin-bottom: -4px' }].concat(bs.map((b) => (b ? { ...b, hasTitle: false } : b))),
+        body: (r.body || '') + '; flex-wrap: wrap' };
+    }
     const out = [];
     for (const b of bs) {
       if (!b || !b.hasScreen) { out.push(b); continue; }
@@ -211,10 +219,13 @@
     // drop empty parts (controls hidden in this view); knob rows centred under the display: one group = display width
     // (its section line as wide as the display), several groups = each as wide as its knobs, the row centred
     const vis = out.filter((b) => b && (b.hasScreen || !Array.isArray(b.ctls) || b.ctls.length || (b.hasSel && m.full) || b.hasTitle));
-    const parts = vis.filter((b) => !b.hasScreen), one = parts.length === 1;
-    const fin = vis.map((b) => (b.hasScreen ? b : { ...b,
-      style: (b.style || '') + (one ? '; width: 480px' : ''),
+    const parts = vis.filter((b) => !b.hasScreen), one = parts.length === 1, basic = !m.full;
+    const fin = vis.map((b) => (b.hasScreen ? b : { ...b, hasTitle: basic ? false : b.hasTitle,
+      style: (b.style || '').replace(/(^|; )margin-top\s*:[^;]*/g, '') + (one && !basic ? '; width: 480px' : '') + '; align-self: center',
       grid: (b.grid || '').replace(/width: \d+px/, 'width: auto') + '; justify-content: center' }));
+    // COMPACT (Geo): every device has the same BASIC line under its display, as wide as the display
+    if (basic) fin.splice(fin.findIndex((b) => b.hasScreen) + 1, 0, { hasTitle: true, title: 'BASIC', ctls: [], grid: 'display: none', hasScreen: false, hasSel: false,
+      style: 'display: flex; flex-direction: column; order: -1; flex: 0 0 100%; box-sizing: border-box; padding: 0 calc(50% - 240px); margin-top: -4px; margin-bottom: -4px' });
     return { ...r, blocks: fin, body: 'display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 26px; align-items: flex-start; justify-content: center; align-self: stretch' };
   }
   // one device's view; FULL / COMPACT also switch the window's own BASIC / FULL view. KEEP MANY OPEN off: the others go to GRAPH
@@ -288,8 +299,9 @@
     const B = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#C9C2AE') + '; border: 2px solid #000; border-radius: 3px; height: 28px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: .1em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
     const tg = (k) => ({ lbl: { scope: 'SCOPE', keys: 'KEYS', leds: 'LEDS', seq: 'SEQ' }[k], on: !!show[k], style: B(!!show[k]), pick: () => this.setState({ rackShow: { ...show, [k]: !show[k] } }) });
     const ioOn = st.rackIO !== false, n = 1 + (mon ? 1 : 0) + (ioOn ? 1 : 0);
-    const rackW = 40 + RW.mon + RW.dev + RW.io + 2 * 14;   // window width stays the same; closing a panel widens the rack (Geo)
-    window.__tfBW = rackW;
+    const base = 40 + RW.mon + RW.dev + RW.io + 2 * 14;   // window width stays the same; closing a panel widens the rack (Geo)
+    const rackW = base + this.rackX();   // dragging the window wider widens the rack in the middle (Geo)
+    window.__tfBase = base; window.__tfBW = rackW;
     return { rackW, rackMonStyle: B(mon), rackMonTxt: mon ? '◂ MONITOR' : '▸ MONITOR', rackMonOn: mon, rackMonFlip: () => this.setState({ rackMon: !mon }),
       rackAllStyle: B(false), rackAllFull: () => this.setAllViews('full'), rackAllComp: () => this.setAllViews('compact'), rackAllGraph: () => this.setAllViews('graph'),
       rackManyStyle: B(many), rackManyOn: many, rackManyFlip: () => this.setState({ rackMany: !many }),

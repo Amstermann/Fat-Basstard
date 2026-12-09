@@ -78,10 +78,10 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
                 const int mh = juce::jmax(200, juce::jmin(TOFALOS_MAX_H, maxHeightHere()));
                 const int h = juce::jlimit(200, mh, (int)args[1]);
                 setResizeLimits(600, 200, juce::jmax(600, wa.getWidth()), mh);
-                proc.uiScale = (float)w / designW;
+                // the page sends its zoom too (the rack can be wider than its design width at the same zoom)
+                proc.uiScale = args.size() >= 3 ? juce::jlimit(0.2f, 1.5f, (float)(double)args[2]) : (float)w / designW;
                 aspect = (double)w / h;
                 sizingFromPage = true;
-                if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
                 setSize(w, h);
                 sizingFromPage = false;
             }
@@ -120,8 +120,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
     setResizable(true, true);
     const auto wa = workArea();
     const int maxW = juce::jmax(600, wa.getWidth()), maxH = juce::jmax(200, juce::jmin(TOFALOS_MAX_H, wa.getHeight()));
-    setResizeLimits(600, 200, maxW, maxH);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
+    setResizeLimits(600, 200, maxW, maxH);   // free resize (no fixed aspect ratio): the edges can be dragged (Geo)
     const int w = juce::jmin(maxW, juce::roundToInt(designW * juce::jlimit(0.2f, 1.5f, proc.uiScale.load())));
     setSize(w, juce::jmin(maxH, juce::roundToInt(w / aspect)));
     startTimerHz(30);
@@ -198,7 +197,6 @@ void TofalosWebEditor::keepAboveTaskbar() {
     aspect = (double)w / h;
     sizingFromPage = true;
     setResizeLimits(600, 200, juce::jmax(600, workArea().getWidth()), h);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
     setSize(w, h);
     sizingFromPage = false;
 }
