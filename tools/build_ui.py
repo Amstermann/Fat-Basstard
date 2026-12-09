@@ -103,7 +103,7 @@ if RACK:
     script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
     script = sub1(script, 'units: this.units(ctl, lfoPts),', 'units: this.rackUnits(this.units(ctl, lfoPts), { ctl, faders, outFaders, trace, kb, arpSteps, curStep, envPts: pts, scopeCtls, harmAmps: [subA, ...amps.map((a) => a * midA)].map((a) => Math.min(1, a / maxA)), levels: { sub: subM, mid: midM, fx: outLvl, L: oL, R: oR } }), ...this.rackBar(),')
     # master RANDOM also rolls VISUAL when its dice is on and it is not locked
-    script = sub1(script, "for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) };", "for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; if (window.TofalosVisual && !(this.state.locks || {}).VISUAL) { if ((this.state.dice || {}).VISUAL) { window.TofalosVisual.randomNow(); on.push('VISUAL'); } else { if (window.TofalosVisual.rollAnalysis()) on.push('AUDIO ANALYSIS'); if (window.TofalosVisual.rollRhythm()) on.push('RHYTHM'); } }")
+    script = sub1(script, "for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) };", "for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; if (window.TofalosVisual && !(this.state.locks || {}).VISUAL) { window.TofalosVisual.randomNow(); on.push('VISUAL'); }")
     # master STOP: the frame loop stops redrawing (only X/Y pad playback, which moves the sound, still runs)
     script = sub1(script, "      const mv = this.xyPlay(now);\n", "      const mv = this.xyPlay(now);\n      if (this.state.animStop) { if (mv) { this.noHist = true; this.setState({ v: { ...this.state.v, ...mv } }); this.noHist = false; } last = now; this.raf = requestAnimationFrame(tick); return; }\n")
     script = sub1(script, '\n  renderVals() {', '\n' + (ui / 'rack.js').read_text(encoding='utf-8') + '  renderVals() {')
@@ -142,9 +142,9 @@ RACK_CSS = '''
 /* the 6 faders centred under the envelope display, VELOCITY on the right */
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"]{display:grid !important;grid-template-columns:92px repeat(6, minmax(0, 1fr)) 92px;justify-items:center;align-items:end}
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"] > div:first-child{grid-column:2}
-[data-rv="graph"] > div:first-child{row-gap:3px !important}
-[data-rv="graph"] > div:first-child::after{content:"";flex-basis:100%;order:5;height:0}
-[data-rv="graph"] > div:first-child > div:last-child{order:9;margin-top:0}
+[data-rk] > div:first-child > h3{cursor:grab;user-select:none}
+[data-rv="graph"] > div:first-child{grid-column:1 / -1;grid-row:1;flex-wrap:nowrap !important;border-bottom:0 !important;padding-bottom:0 !important}
+[data-rv="graph"] > div:nth-child(2) > *{grid-column:2;grid-row:1;position:relative;z-index:1}
 ''' if RACK else '''
 /* wide window: the scope pictures a bit smaller so the bottom row fits 3100 px with every window in FULL */
 svg[aria-label="Wave and harmonics"]{width:300px;height:240px}

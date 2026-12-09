@@ -7,13 +7,49 @@
   //    KEY · SCALE, sequencer on ARPEGGIATOR.
   //  * right: I/O panel, one row per device at the device's height (rackAlign), BASIC / FULL jacks (visual only).
   // rack widths (Geo: as narrow as possible for small screens): MONITOR | DEVICES | I/O
+  // device order: the person drags a device by its name to move it (Geo); kept in localStorage 'tofalosRackOrder'
+  rackOrder(def) {
+    if (!this.state.rackOrder) { let o = []; try { o = JSON.parse(localStorage.getItem('tofalosRackOrder') || '[]'); } catch (e) {} this.state.rackOrder = Array.isArray(o) ? o : []; }
+    const o = this.state.rackOrder.filter((t) => def.includes(t));
+    for (const t of def) if (!o.includes(t)) { const k = def.indexOf(t), prev = def.slice(0, k).reverse().find((x) => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, t); }
+    this.state.rackOrder = o; this.rackDragInit(); return o;
+  }
+  rackDragInit() {
+    if (window.__tfRackDrag) return; window.__tfRackDrag = true;
+    let drag = null;
+    const devs = () => [...document.querySelectorAll('[data-rk]')].filter((d) => !d.getAttribute('data-rk').startsWith('io:') && d.parentElement && d.parentElement.querySelector(':scope > [data-rk="OSC A"], :scope > [data-rk="FILTER"]'));
+    const target = (y) => { const list = devs().filter((d) => d !== drag.el); let k = list.findIndex((d) => { const r = d.getBoundingClientRect(); return y < r.top + r.height / 2; }); if (k < 0) k = list.length; return { list, k }; };
+    document.addEventListener('pointerdown', (e) => {
+      const h = e.target.closest && e.target.closest('h3'), el = h && h.closest('[data-rk]');
+      if (!el || e.button !== 0 || !devs().includes(el) || h.parentElement !== el.firstElementChild) return;
+      drag = { el, y0: e.clientY, on: false, id: e.pointerId };
+    }, true);
+    document.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.on) { if (Math.abs(e.clientY - drag.y0) < 6) return; drag.on = true; drag.el.style.opacity = '0.45'; document.body.style.cursor = 'grabbing';
+        drag.ln = document.createElement('div'); drag.ln.setAttribute('style', 'position:fixed;height:4px;background:#FFB43A;box-shadow:0 0 10px #FFB43A;border-radius:2px;z-index:999;pointer-events:none'); document.body.appendChild(drag.ln); }
+      e.preventDefault();
+      const { list, k } = target(e.clientY), ref = list[k] || list[list.length - 1], r = ref.getBoundingClientRect();
+      const y = list[k] ? r.top - 3 : r.bottom + 1; Object.assign(drag.ln.style, { left: r.left + 'px', width: r.width + 'px', top: y + 'px' });
+    }, true);
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
+      if (!d.on) return; d.el.style.opacity = ''; document.body.style.cursor = ''; d.ln.remove();
+      const c = window.__dc, { list, k } = (drag = d, target(e.clientY)); drag = null;
+      const me = d.el.getAttribute('data-rk'), before = list[k] ? list[k].getAttribute('data-rk') : null;
+      const o = (c.state.rackOrder || []).slice(); if (!o.includes(me)) return;
+      o.splice(o.indexOf(me), 1); o.splice(before ? o.indexOf(before) : o.length, 0, me);
+      try { localStorage.setItem('tofalosRackOrder', JSON.stringify(o)); } catch (er) {} c.setState({ rackOrder: o });
+    };
+    document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+  }
   rackWidths() { return { mon: 380, dev: 860, io: 270 }; }
   rackUnits(units, X) {
     const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon !== false, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
     const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
     const byT = Object.fromEntries(all.map((m) => [m.title, m]));
-    const ORDER = ['INSTRUMENT', 'OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'ENVELOPES', 'LFO', 'ARPEGGIATOR', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'SCOPE', 'LEVELS', 'OUTPUT', 'KEY · SCALE', 'VISUAL'];
+    const ORDER = this.rackOrder(['INSTRUMENT', 'OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'ENVELOPES', 'LFO', 'ARPEGGIATOR', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'SCOPE', 'LEVELS', 'OUTPUT', 'KEY · SCALE', 'VISUAL']);
     const SPECIAL = { isEnv: false, isMix: false, isXY: false, isGeq: false, isKeys: false, isOutFaders: false, isMeters: false, isScope: false, isArp: false, hasView: false, hasExp: false };
     const PANELR = 'box-sizing: border-box; background: linear-gradient(160deg, #F7BE12 0%, #EBAA00 60%, #D99A00 100%); border: 2px solid #1C1B19; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,236,160,.35); min-width: 0; ';
     // ---- green displays (svg drawn from rects + polylines)
@@ -67,12 +103,12 @@
     const big = (t) => !monOpen && (t === 'OUTPUT' || t === 'SCOPE');
     // VISUAL (19): audio-reactive visuals, drawn by ui/visual.js inside <tf-vis> (its own shadow DOM)
     if (byT.SCOPE) { const offV = !!wOff.VISUAL;
-      const lkV = !!(this.state.locks || {}).VISUAL, dV = !!(this.state.dice || {}).VISUAL, LB = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
-      // dice = follow master RANDOM, lock = keep VISUAL out of it (same look as the other devices)
-      const diceV = { hasLock: true, locked: lkV, diceOn: dV, lockName: (lkV ? 'Unlock ' : 'Lock ') + 'VISUAL', diceName: lkV ? 'VISUAL is locked' : (dV ? 'Take VISUAL out of RANDOM ALL' : 'Include VISUAL in RANDOM ALL'),
+      const lkV = !!(this.state.locks || {}).VISUAL, dV = !lkV, LB = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
+      // dice = randomize VISUAL now, lock = keep it as it is (also from RANDOM ALL), like the other devices
+      const diceV = { hasLock: true, locked: lkV, diceOn: dV, lockName: (lkV ? 'Unlock ' : 'Lock ') + 'VISUAL', diceName: lkV ? 'VISUAL is locked' : 'Randomize VISUAL',
         lockCol: lkV ? '#FFB43A' : '#7A7464', diceCol: lkV ? '#4A453A' : dV ? '#F2B200' : '#6A6352', shackle: lkV ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5',
         lockStyle: LB + 'cursor: pointer' + (lkV ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: LB + (lkV ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dV && !lkV ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
-        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), VISUAL: !lkV } }), roll: () => { if (!lkV) this.setState({ dice: { ...(this.state.dice || {}), VISUAL: !dV } }); } };
+        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), VISUAL: !lkV } }), roll: () => { if (!lkV && window.TofalosVisual) window.TofalosVisual.randomNow(); } };
       byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 11 ENGINES · 125 STYLES', blocks: [], full: false, viewFlip: null, ...diceV, hasG: false,
         powOn: !offV, powName: (offV ? 'Turn on ' : 'Turn off ') + 'VISUAL', powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), VISUAL: !offV } }),
         numStyle: 'font-size: 12px; font-weight: 800; color: ' + (offV ? '#FFE9E0' : '#1C1B19') + '; background: ' + (offV ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (offV ? '; box-shadow: 0 0 6px #D8261C99' : '') };
@@ -90,10 +126,10 @@
       if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) queueMicrotask(() => m.viewFlip());
       // GRAPH: INSTRUMENT and VISUAL look like every other device (name + switch left, display in the centre column)
       const GR = PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; min-height: 62px';
-      if ((t === 'INSTRUMENT' || t === 'VISUAL') && v === 'graph') return { ...m, ...SPECIAL, ...sw, hasLock: false, hasG: false, sub: '', [t === 'VISUAL' ? 'isVis' : 'isIns']: true, [t === 'VISUAL' ? 'visMode' : 'insMode']: v, rk: t, blocks: [], body: 'display: contents', style: GR };
+      if ((t === 'INSTRUMENT' || t === 'VISUAL') && v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, sub: '', [t === 'VISUAL' ? 'isVis' : 'isIns']: true, [t === 'VISUAL' ? 'visMode' : 'insMode']: v, rk: t, blocks: [], body: 'display: contents', style: GR };
       if (t === 'INSTRUMENT') return { ...m, ...SPECIAL, ...sw, isIns: true, insMode: v, rk: t, blocks: [], body: 'display: block', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
       if (t === 'VISUAL') return { ...m, ...SPECIAL, ...sw, isVis: true, visMode: v, rk: t, blocks: [], body: 'display: block', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
-      if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, hasLock: false, rk: t, sub: '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
+      if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, rk: t, sub: '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
         style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
       // COMPACT / FULL: the window exactly as designed (its BASIC or FULL view), centred on the faceplate
       return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, ...this.rackScreenTop(m, this.rackShape(m, X)), style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
