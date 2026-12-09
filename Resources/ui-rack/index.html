@@ -1266,7 +1266,7 @@ class Component extends DCLogic {
     const v = {};
     for (const d of DEFS) v[d[0]] = d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], d[6]) : d[3] === 'c' || d[3] === 'm' ? d[6] : !!d[6];
     this.state = {
-      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: {}, dice: {}, fxLocks: {}, winOff: {}, favs: {}, recent: [], pbNode: 'all', saveOpen: false, saveName: '', saveBank: 'My Sounds', saveCat: 'Bass', fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
+      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: Object.fromEntries([...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS', 'VISUAL'].map((t) => [t, true])), dice: {}, fxLocks: {}, winOff: {}, favs: {}, recent: [], pbNode: 'all', saveOpen: false, saveName: '', saveBank: 'My Sounds', saveCat: 'Bass', fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
       amp: { dl: eP('dl', 0), at: eP('at', 30), ho: eP('ho', 60), de: eP('de', 400), su: 0.55, re: eP('re', 500), ac: 0, dc: 1, rc: 1, vel: 0, retrig: true, legato: true },
       filt: { dl: 0, ho: 0, at: eP('at', 3), de: eP('de', 300), su: 0.4, re: eP('re', 150), loop: false },
     };
@@ -1317,9 +1317,10 @@ class Component extends DCLogic {
   val(id) { const d = DEFS.find((x) => x[0] === id), p = this.state.v[id]; return d[3] === 'f' ? skewV(d[4], d[5], d[7], p) : p; }
   setV(id, x) { this.setState({ v: { ...this.state.v, [id]: x } }); }
   roll(title) { if ((this.state.locks || {})[title]) return; this.setState({ ...this.rollPatch(title, this.state.v), toast: 'RANDOM · ' + title }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1500); }
-  // master RANDOM (Geo): every window that has a dice is randomized, unless its lock is on; one undo step
-  rollAll() { const all = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'], lk = this.state.locks || {};
-    const on = all.filter((t) => !lk[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; if (window.TofalosVisual && !(this.state.locks || {}).VISUAL) { window.TofalosVisual.randomNow(); on.push('VISUAL'); } this.glideTo({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'EVERY WINDOW IS LOCKED' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
+  // master RANDOM (Geo): every window whose dice is on and whose lock is off; one undo step.
+  // Defaults: every lock engaged, every dice off, so RANDOM ALL changes nothing until the person opens windows up
+  rollAll() { const all = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'], lk = this.state.locks || {}, dc = this.state.dice || {};
+    const on = all.filter((t) => dc[t] && !lk[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; if (window.TofalosVisual && !(this.state.locks || {}).VISUAL) { if ((this.state.dice || {}).VISUAL) { window.TofalosVisual.randomNow(); on.push('VISUAL'); } else { if (window.TofalosVisual.rollAnalysis()) on.push('AUDIO ANALYSIS'); if (window.TofalosVisual.rollRhythm()) on.push('RHYTHM'); } } this.glideTo({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'NOTHING TO RANDOMIZE · UNLOCK A WINDOW AND TURN ITS DICE ON' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
   // RANDOM applies at once (crossfade time lives in the VISUAL device, for visuals only)
   glideTo(p) { this.setState(p); }
   rollPatch(title, base) {
@@ -1423,11 +1424,12 @@ class Component extends DCLogic {
       return { ...k, rot: 'rotate(' + (-135 + 270 * cur / (n - 1)).toFixed(1) + ' 70 70)', cap: '#F2B200', down: (ev) => { this.stepAcc = cur / (n - 1); down(ev); },
         key: (ev) => { const st = ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' ? -1 : 0; if (st) { ev.preventDefault(); this.setV(id, 1 << Math.max(0, Math.min(n - 1, cur + st))); } } }; };
     const view = (key, name) => { const fu = !!this.state[key]; return { hasView: true, full: fu, basic: !fu, viewName: name + (fu ? ': show basic view' : ': show full view'), viewStyle: 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 22px; padding: 2px; box-sizing: border-box; display: flex; flex: none; cursor: pointer; margin: -4px 0 -4px -4px' + (fu ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), viewLens: 'display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 7px; border-radius: 2px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .08em; line-height: 1; ' + (fu ? 'background: #FFB43A; color: #1C1B19; box-shadow: 0 0 6px #FFB43A99' : 'background: #2E2A20; color: #7A7464'), viewFlip: () => this.setState({ [key]: !fu }) }; };
-    // dice = randomize this window now; lock = keep it as it is (also from RANDOM ALL)
-    const lockUI = (title) => { const lk = !!(this.state.locks || {})[title], dOn = !lk, B = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
-      return { hasLock: title !== 'SCOPE' && title !== 'LEVELS', locked: lk, diceOn: dOn, lockName: (lk ? 'Unlock ' : 'Lock ') + title, diceName: lk ? title + ' is locked' : 'Randomize ' + title, lockCol: lk ? '#FFB43A' : '#7A7464', diceCol: lk ? '#4A453A' : dOn ? '#F2B200' : '#6A6352',
+    // lock (engaged by default) = keep the window as it is; dice (off by default) = take part in RANDOM ALL.
+    // Turning a dice on also randomizes that window at once, so the click always shows a change
+    const lockUI = (title) => { const lk = !!(this.state.locks || {})[title], dOn = !lk && !!(this.state.dice || {})[title], B = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
+      return { hasLock: title !== 'SCOPE' && title !== 'LEVELS', locked: lk, diceOn: dOn, lockName: (lk ? 'Unlock ' : 'Lock ') + title, diceName: lk ? title + ' is locked: unlock it to use the dice' : dOn ? 'Dice on: ' + title + ' follows RANDOM ALL (click = off)' : 'Dice off: click = randomize ' + title + ' now and follow RANDOM ALL', lockCol: lk ? '#FFB43A' : '#7A7464', diceCol: lk ? '#4A453A' : dOn ? '#F2B200' : '#6A6352',
         shackle: lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5', lockStyle: B + 'cursor: pointer' + (lk ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: B + (lk ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dOn && !lk ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
-        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), [title]: !lk } }), roll: () => this.roll(title) }; };
+        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), [title]: !lk } }), roll: () => { if (lk) return; this.setState({ dice: { ...(this.state.dice || {}), [title]: !dOn } }); if (!dOn) this.roll(title); } }; };
     // G button: hide/show this window's graph (not on envelopes, X/Y pads, scope, or the EQ basic view)
     const G_WIN = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'LFO', 'GRAPHIC EQ'];
     const gUI = (title) => { const has = G_WIN.includes(title) && !(title === 'GRAPHIC EQ' && !this.state.geqFull), hid = has && !!(this.state.gHide || {})[title], v = view('gHide', title);
@@ -1635,12 +1637,12 @@ class Component extends DCLogic {
     const big = (t) => !monOpen && (t === 'OUTPUT' || t === 'SCOPE');
     // VISUAL (19): audio-reactive visuals, drawn by ui/visual.js inside <tf-vis> (its own shadow DOM)
     if (byT.SCOPE) { const offV = !!wOff.VISUAL;
-      const lkV = !!(this.state.locks || {}).VISUAL, dV = !lkV, LB = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
-      // dice = randomize VISUAL now, lock = keep it as it is (also from RANDOM ALL), like the other devices
-      const diceV = { hasLock: true, locked: lkV, diceOn: dV, lockName: (lkV ? 'Unlock ' : 'Lock ') + 'VISUAL', diceName: lkV ? 'VISUAL is locked' : 'Randomize VISUAL',
+      const lkV = !!(this.state.locks || {}).VISUAL, dV = !lkV && !!(this.state.dice || {}).VISUAL, LB = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
+      // lock (on by default) + dice (off by default), like the other devices
+      const diceV = { hasLock: true, locked: lkV, diceOn: dV, lockName: (lkV ? 'Unlock ' : 'Lock ') + 'VISUAL', diceName: lkV ? 'VISUAL is locked: unlock it to use the dice' : dV ? 'Dice on: VISUAL follows RANDOM ALL (click = off)' : 'Dice off: click = randomize VISUAL now and follow RANDOM ALL',
         lockCol: lkV ? '#FFB43A' : '#7A7464', diceCol: lkV ? '#4A453A' : dV ? '#F2B200' : '#6A6352', shackle: lkV ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5',
         lockStyle: LB + 'cursor: pointer' + (lkV ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: LB + (lkV ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dV && !lkV ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
-        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), VISUAL: !lkV } }), roll: () => { if (!lkV && window.TofalosVisual) window.TofalosVisual.randomNow(); } };
+        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), VISUAL: !lkV } }), roll: () => { if (lkV) return; this.setState({ dice: { ...(this.state.dice || {}), VISUAL: !dV } }); if (!dV && window.TofalosVisual) window.TofalosVisual.randomNow(); } };
       byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 11 ENGINES · 125 STYLES', blocks: [], full: false, viewFlip: null, ...diceV, hasG: false,
         powOn: !offV, powName: (offV ? 'Turn on ' : 'Turn off ') + 'VISUAL', powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), VISUAL: !offV } }),
         numStyle: 'font-size: 12px; font-weight: 800; color: ' + (offV ? '#FFE9E0' : '#1C1B19') + '; background: ' + (offV ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (offV ? '; box-shadow: 0 0 6px #D8261C99' : '') };
@@ -2444,9 +2446,11 @@ class Component extends DCLogic {
   const KEY = 'tofalosVis1';
   const S = (() => { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     const d = { cur: clone(FACTORY[0]), bands: BANDS.map((_, i) => ({ sens: 0.5, smooth: 0.3, thr: 0.05, atk: 5, rel: i < 2 ? 160 : 220, gain: 0 })),
-      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], bank: 'CLASSIC', rh: { fx: {}, tr: null, scale: 'STRAIGHT', dice: false, lock: false }, tab: 'MODULATION', band: 1, eqOn: true, pad: { hx: 0, hy: 1, ax: 0.5, ay: 0.5 } };
+      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], bank: 'CLASSIC', rh: { fx: {}, tr: null, scale: 'STRAIGHT', dice: false, lock: true }, anLock: true, anDice: false, lk2: true, tab: 'MODULATION', band: 1, eqOn: true, pad: { hx: 0, hy: 1, ax: 0.5, ay: 0.5 } };
     if (!(s && s.cur && s.bands)) return d;
     const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) }, pad: { ...d.pad, ...(s.pad || {}) }, rh: { ...d.rh, ...(s.rh || {}) } };
+    // Geo: every lock engaged and every dice off by default (once for settings saved before that rule)
+    if (!o.lk2) { o.lk2 = true; o.anLock = true; o.anDice = false; o.rh.lock = true; o.rh.dice = false; }
     if (typeof o.tl.every === 'number') o.tl.every = { 4: '1 BAR', 8: '2 BARS', 16: '4 BARS', 32: '8 BARS', 64: '16 BARS' }[o.tl.every] || '4 BARS';
     if (o.tl.mode === 'CROSSFADE') o.tl.mode = 'FADE'; return o; })();
   // VISUAL output window (out.html, opened by double-clicking the display): shows the video only and follows the
@@ -2909,7 +2913,7 @@ class Component extends DCLogic {
     return S.tl.order === 'GENERATE' ? generate() : list[S.tl.order === 'RANDOM' ? Math.floor(Math.random() * list.length) : (i + 1) % list.length]; }
   // 7-band analysis: own dice (follow RANDOM) + lock (never randomized)
   const rr = (a, b) => a + Math.random() * (b - a);
-  function rollAnalysis() { if (S.anLock) return false;
+  function rollAnalysis(force) { if (S.anLock || !(S.anDice || force)) return false;
     S.bands.forEach((b, i) => { b.sens = +rr(0.3, 0.85).toFixed(2); b.smooth = +rr(0.1, 0.6).toFixed(2); b.thr = +rr(0, 0.2).toFixed(2); b.atk = Math.round(rr(1, 40));
       b.rel = Math.round(i < 2 ? rr(150, 600) : rr(60, 400)); b.gain = +rr(-6, 6).toFixed(1); });
     save(); ui.refresh(); return true; }
@@ -2946,7 +2950,7 @@ class Component extends DCLogic {
         if (!OUT) loadPreset(nextLook(), T.kind, true, clamp(Math.max(S.tl.fin, 0.08), 0.08, stepSec * 0.9)); } }
     else { rhLast = null; rhEnv.TR = 0; }
     return R; }
-  function rollRhythm() { if (S.rh.lock) return false;
+  function rollRhythm(force) { if (S.rh.lock || !(S.rh.dice || force)) return false;
     const fx = {}, pool = RH_FX.slice(); for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) { const f = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
       fx[f] = ['STROBE', 'BLACKOUT', 'INVERT', 'MIRROR FLIP'].includes(f) ? pick([3, 4, 5]) : pick([1, 2, 3, 3, 4, 5]); }
     S.rh.fx = fx; S.rh.tr = Math.random() < 0.75 ? { kind: pick(RH_TR), rate: pick([5, 6, 7]) } : null; S.rh.scale = pick(['STRAIGHT', 'STRAIGHT', 'TRIPLET', 'DOTTED', 'SWING']);
@@ -3088,7 +3092,7 @@ class Component extends DCLogic {
     lb.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="' + (lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5') + '" fill="none" stroke="' + lc + '" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="' + lc + '"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg>';
     lb.onclick = onLock;
     const db = document.createElement('button'); db.setAttribute('style', IB + (lk ? 'cursor:not-allowed;opacity:.55' : 'cursor:pointer') + (dn && !lk ? ';box-shadow:0 0 0 2px #F2B20077 inset,0 0 6px #F2B20088' : '')); db.setAttribute('aria-pressed', dn);
-    db.title = db.ariaLabel = lk ? name + ' is locked' : 'Randomize ' + name;
+    db.title = db.ariaLabel = lk ? name + ' is locked: unlock it to use the dice' : dn ? 'Dice on: ' + name + ' follows RANDOM (click = off)' : 'Dice off: click = randomize ' + name + ' now and follow RANDOM';
     db.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="' + dc + '"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg>';
     db.onclick = () => { if (!lk) onDice(); };
     hd.appendChild(lb); hd.appendChild(db); }
@@ -3097,7 +3101,7 @@ class Component extends DCLogic {
     const w = el('<div class="grp rhw"><div class="sec" style="display:flex;align-items:center;gap:6px"><span style="flex:1">RHYTHM · SYNCED EFFECTS + TRANSITIONS (click a cell = on that note value, click again = off)</span></div><div class="row" style="gap:12px;flex-wrap:wrap"></div>'
       + '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:5px"><span class="lbl" style="margin-right:2px">RHYTHM SCALE</span></div></div>'); parent.appendChild(w);
     const rb = () => ui.build(host, mode);
-    lockDice(w.querySelector('.sec'), 'RHYTHM', !!S.rh.lock, !S.rh.lock, () => { S.rh.lock = !S.rh.lock; save(); rb(); }, () => rollRhythm());
+    lockDice(w.querySelector('.sec'), 'RHYTHM', !!S.rh.lock, !!S.rh.dice, () => { S.rh.lock = !S.rh.lock; save(); rb(); }, () => { S.rh.dice = !S.rh.dice; save(); if (!S.rh.dice || !rollRhythm(true)) rb(); });
     ui.rhCells = [];
     const grid = (title, names, kind) => { const g = el('<div class="dk rhg"><div class="rhr"><span class="rhl ' + kind + '">' + title + '</span>' + RH_RATES.map((r) => '<span class="rhh">' + r + '</span>').join('') + '</div></div>');
       for (const nm of names) { const row = el('<div class="rhr"><span class="rhl ' + kind + '">' + nm + '</span></div>'); g.appendChild(row);
@@ -3110,14 +3114,14 @@ class Component extends DCLogic {
     for (const sc of RH_SCALES) bar.appendChild(B(sc, S.rh.scale === sc, () => { S.rh.scale = sc; save(); rb(); }));
     bar.appendChild(el('<span style="flex:1"></span>'));
     bar.appendChild(B('ALL OFF', false, () => { S.rh.fx = {}; S.rh.tr = null; save(); rb(); }));
-    bar.appendChild(B('⚄ RANDOM RHYTHM', false, () => rollRhythm()));
+    bar.appendChild(B('⚄ RANDOM RHYTHM', false, () => rollRhythm(true)));
     return w; }
   // RHYTHM next to HUE FAMILY / ATMOSPHERE (Geo, as in the sketch): video effects + transitions on the DAW beat (video only, no sound)
   function rhythmPad(parent, host, mode) {
     const rb = () => ui.build(host, mode);
     const d = el('<div class="col rhpw" style="gap:3px"><span class="lbl" style="display:flex;align-items:center;gap:4px;height:15px;overflow:visible"><span style="flex:1">RHYTHM · SYNCED EFFECTS + TRANSITIONS</span></span>'
       + '<div class="rhp"></div><span class="lbl">RHYTHM SCALE</span><div class="rhb"></div><div class="rhb"></div></div>'); parent.appendChild(d);
-    const hd = d.firstChild; lockDice(hd, 'RHYTHM', !!S.rh.lock, !S.rh.lock, () => { S.rh.lock = !S.rh.lock; save(); rb(); }, () => rollRhythm());
+    const hd = d.firstChild; lockDice(hd, 'RHYTHM', !!S.rh.lock, !!S.rh.dice, () => { S.rh.lock = !S.rh.lock; save(); rb(); }, () => { S.rh.dice = !S.rh.dice; save(); if (!S.rh.dice || !rollRhythm(true)) rb(); });
     for (const b of hd.querySelectorAll('button')) { b.style.width = b.style.minWidth = b.style.height = '18px'; b.style.flex = '0 0 18px'; }
     const g = d.children[1]; ui.rhCells = [];
     g.appendChild(el('<span></span>')); for (const r of RH_RATES) g.appendChild(el('<span class="rph">' + r.replace(' ', '<br>') + '</span>'));
@@ -3131,7 +3135,7 @@ class Component extends DCLogic {
     const b1 = d.children[3], b2 = d.children[4];
     for (const sc of RH_SCALES) b1.appendChild(B(sc, S.rh.scale === sc, () => { S.rh.scale = sc; save(); rb(); }));
     b2.appendChild(B('ALL OFF', false, () => { S.rh.fx = {}; S.rh.tr = null; save(); rb(); }));
-    b2.appendChild(B('⚄ RANDOM RHYTHM', false, () => rollRhythm()));
+    b2.appendChild(B('⚄ RANDOM RHYTHM', false, () => rollRhythm(true)));
     return d; }
   function drag(el, get, set, lo, hi, after) {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); ui.dragging = true; const y0 = e.clientY, v0 = get();
@@ -3209,15 +3213,15 @@ class Component extends DCLogic {
     for (const f of [30, 60]) ob.appendChild(B(f + ' FPS', S.out.fps === f, () => { S.out.fps = f; save(); ui.build(host, mode); }));
     // right: live analysis
     const an = el('<div class="grp" style="flex:1 1 330px;min-width:0"><div class="sec" style="display:flex;align-items:center;gap:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">AUDIO ANALYSIS · 7 BANDS · LIVE</span></div><div class="dk" style="padding:3px"><svg class="bars" viewBox="0 0 434 90" width="100%" height="90"></svg></div><div class="feat" style="margin-top:4px"></div><div class="bk" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px;margin-top:5px"></div></div>'); r1.appendChild(an);
-    { const hd = an.querySelector('.sec'), lk = !!S.anLock, dn = !S.anLock, lc = lk ? '#FFB43A' : '#7A7464', dc = lk ? '#4A453A' : dn ? '#F2B200' : '#6A6352';
+    { const hd = an.querySelector('.sec'), lk = !!S.anLock, dn = !!S.anDice && !S.anLock, lc = lk ? '#FFB43A' : '#7A7464', dc = lk ? '#4A453A' : dn ? '#F2B200' : '#6A6352';
       const IB = 'background:#1C1B19;border:2px solid #000;border-radius:3px;width:22px;min-width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;flex:0 0 22px;min-height:0;box-sizing:border-box;';
       const lb = document.createElement('button'); lb.setAttribute('style', IB + 'cursor:pointer' + (lk ? ';box-shadow:0 0 0 2px #FFB43A66 inset' : '')); lb.title = lb.ariaLabel = (lk ? 'Unlock' : 'Lock') + ' AUDIO ANALYSIS (locked = never randomized)'; lb.setAttribute('aria-pressed', lk);
       lb.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="' + (lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5') + '" fill="none" stroke="' + lc + '" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="' + lc + '"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg>';
       lb.onclick = () => { S.anLock = !lk; save(); ui.build(host, mode); };
       const db = document.createElement('button'); db.setAttribute('style', IB + (lk ? 'cursor:not-allowed;opacity:.55' : 'cursor:pointer') + (dn && !lk ? ';box-shadow:0 0 0 2px #F2B20077 inset,0 0 6px #F2B20088' : '')); db.setAttribute('aria-pressed', dn);
-      db.title = db.ariaLabel = lk ? 'AUDIO ANALYSIS is locked' : 'Randomize AUDIO ANALYSIS';
+      db.title = db.ariaLabel = lk ? 'AUDIO ANALYSIS is locked: unlock it to use the dice' : dn ? 'Dice on: follows RANDOM (click = off)' : 'Dice off: click = randomize now and follow RANDOM';
       db.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="' + dc + '"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg>';
-      db.onclick = () => { if (!lk && rollAnalysis()) ui.build(host, mode); };
+      db.onclick = () => { if (lk) return; S.anDice = !dn; save(); if (S.anDice) rollAnalysis(true); ui.build(host, mode); };
       hd.appendChild(lb); hd.appendChild(db); }
     const feat = an.querySelector('.feat'); ui.featEls = {}; for (const f of ['RMS', 'PEAK', 'BEAT', 'BPM', 'ONSET', 'CENTROID', 'FLUX', 'WIDTH', 'PHASE', 'LOUD', 'ZCR', 'LFO']) { const d = el('<div>' + f + ' <b>0</b></div>'); feat.appendChild(d); ui.featEls[f] = d.querySelector('b'); }
     an.querySelector('svg.bars').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); S.band = clamp(Math.floor((e.clientX - r.left) / r.width * 7), 0, 6); save(); ui.build(host, mode); });

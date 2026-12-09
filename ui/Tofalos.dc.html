@@ -1121,7 +1121,7 @@ class Component extends DCLogic {
     const v = {};
     for (const d of DEFS) v[d[0]] = d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], d[6]) : d[3] === 'c' || d[3] === 'm' ? d[6] : !!d[6];
     this.state = {
-      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: {}, dice: {}, fxLocks: {}, winOff: {}, favs: {}, recent: [], pbNode: 'all', saveOpen: false, saveName: '', saveBank: 'My Sounds', saveCat: 'Bass', fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
+      v, tab: 'amp', drag: null, t: -1, phase: 0, arpPat: [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1], arpAcc: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], xy: [['dlMix', 'rvMix'], ['phRate', 'flMix'], ['rfCut', 'rfRes'], ['cbFreq', 'cbFb'], ['crBits', 'crMix'], ['ddFb', 'ddTone']], preset: 0, menuOpen: false, user: [], toast: '', locks: Object.fromEntries([...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS', 'VISUAL'].map((t) => [t, true])), dice: {}, fxLocks: {}, winOff: {}, favs: {}, recent: [], pbNode: 'all', saveOpen: false, saveName: '', saveBank: 'My Sounds', saveCat: 'Bass', fxOrder: ['cr', 'ps', 'cb', 'rm', 'rv', 'st', 'gt', 'rf', 'cu', 'rvs', 'dd', 'dl', 'tb', 'fl', 'dc', 'ch', 'ph', 'ott'],
       amp: { dl: eP('dl', 0), at: eP('at', 30), ho: eP('ho', 60), de: eP('de', 400), su: 0.55, re: eP('re', 500), ac: 0, dc: 1, rc: 1, vel: 0, retrig: true, legato: true },
       filt: { dl: 0, ho: 0, at: eP('at', 3), de: eP('de', 300), su: 0.4, re: eP('re', 150), loop: false },
     };
@@ -1171,9 +1171,10 @@ class Component extends DCLogic {
   val(id) { const d = DEFS.find((x) => x[0] === id), p = this.state.v[id]; return d[3] === 'f' ? skewV(d[4], d[5], d[7], p) : p; }
   setV(id, x) { this.setState({ v: { ...this.state.v, [id]: x } }); }
   roll(title) { if ((this.state.locks || {})[title]) return; this.setState({ ...this.rollPatch(title, this.state.v), toast: 'RANDOM · ' + title }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1500); }
-  // master RANDOM (Geo): every window that has a dice is randomized, unless its lock is on; one undo step
-  rollAll() { const all = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'], lk = this.state.locks || {};
-    const on = all.filter((t) => !lk[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.glideTo({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'EVERY WINDOW IS LOCKED' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
+  // master RANDOM (Geo): every window whose dice is on and whose lock is off; one undo step.
+  // Defaults: every lock engaged, every dice off, so RANDOM ALL changes nothing until the person opens windows up
+  rollAll() { const all = [...Object.keys(RSEC), 'ENVELOPES', 'FX X/Y PADS'], lk = this.state.locks || {}, dc = this.state.dice || {};
+    const on = all.filter((t) => dc[t] && !lk[t]); let p = { v: this.state.v }; for (const t of on) p = { ...p, ...this.rollPatch(t, p.v) }; this.glideTo({ ...p, toast: on.length ? 'RANDOM · ' + on.length + ' WINDOW' + (on.length > 1 ? 'S' : '') : 'NOTHING TO RANDOMIZE · UNLOCK A WINDOW AND TURN ITS DICE ON' }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 1800); }
   // RANDOM applies at once (crossfade time lives in the VISUAL device, for visuals only)
   glideTo(p) { this.setState(p); }
   rollPatch(title, base) {
@@ -1277,11 +1278,12 @@ class Component extends DCLogic {
       return { ...k, rot: 'rotate(' + (-135 + 270 * cur / (n - 1)).toFixed(1) + ' 70 70)', cap: '#F2B200', down: (ev) => { this.stepAcc = cur / (n - 1); down(ev); },
         key: (ev) => { const st = ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' ? -1 : 0; if (st) { ev.preventDefault(); this.setV(id, 1 << Math.max(0, Math.min(n - 1, cur + st))); } } }; };
     const view = (key, name) => { const fu = !!this.state[key]; return { hasView: true, full: fu, basic: !fu, viewName: name + (fu ? ': show basic view' : ': show full view'), viewStyle: 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 22px; padding: 2px; box-sizing: border-box; display: flex; flex: none; cursor: pointer; margin: -4px 0 -4px -4px' + (fu ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), viewLens: 'display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 7px; border-radius: 2px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .08em; line-height: 1; ' + (fu ? 'background: #FFB43A; color: #1C1B19; box-shadow: 0 0 6px #FFB43A99' : 'background: #2E2A20; color: #7A7464'), viewFlip: () => this.setState({ [key]: !fu }) }; };
-    // dice = randomize this window now; lock = keep it as it is (also from RANDOM ALL)
-    const lockUI = (title) => { const lk = !!(this.state.locks || {})[title], dOn = !lk, B = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
-      return { hasLock: title !== 'SCOPE' && title !== 'LEVELS', locked: lk, diceOn: dOn, lockName: (lk ? 'Unlock ' : 'Lock ') + title, diceName: lk ? title + ' is locked' : 'Randomize ' + title, lockCol: lk ? '#FFB43A' : '#7A7464', diceCol: lk ? '#4A453A' : dOn ? '#F2B200' : '#6A6352',
+    // lock (engaged by default) = keep the window as it is; dice (off by default) = take part in RANDOM ALL.
+    // Turning a dice on also randomizes that window at once, so the click always shows a change
+    const lockUI = (title) => { const lk = !!(this.state.locks || {})[title], dOn = !lk && !!(this.state.dice || {})[title], B = 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: -4px 0 -4px -4px; ';
+      return { hasLock: title !== 'SCOPE' && title !== 'LEVELS', locked: lk, diceOn: dOn, lockName: (lk ? 'Unlock ' : 'Lock ') + title, diceName: lk ? title + ' is locked: unlock it to use the dice' : dOn ? 'Dice on: ' + title + ' follows RANDOM ALL (click = off)' : 'Dice off: click = randomize ' + title + ' now and follow RANDOM ALL', lockCol: lk ? '#FFB43A' : '#7A7464', diceCol: lk ? '#4A453A' : dOn ? '#F2B200' : '#6A6352',
         shackle: lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5', lockStyle: B + 'cursor: pointer' + (lk ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: B + (lk ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dOn && !lk ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
-        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), [title]: !lk } }), roll: () => this.roll(title) }; };
+        lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), [title]: !lk } }), roll: () => { if (lk) return; this.setState({ dice: { ...(this.state.dice || {}), [title]: !dOn } }); if (!dOn) this.roll(title); } }; };
     // G button: hide/show this window's graph (not on envelopes, X/Y pads, scope, or the EQ basic view)
     const G_WIN = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'LFO', 'GRAPHIC EQ'];
     const gUI = (title) => { const has = G_WIN.includes(title) && !(title === 'GRAPHIC EQ' && !this.state.geqFull), hid = has && !!(this.state.gHide || {})[title], v = view('gHide', title);
