@@ -11,7 +11,7 @@
     const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
     const byT = Object.fromEntries(all.map((m) => [m.title, m]));
-    const ORDER = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'ENVELOPES', 'LFO', 'ARPEGGIATOR', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'SCOPE', 'LEVELS', 'OUTPUT', 'KEY · SCALE', 'VISUAL'];
+    const ORDER = ['INSTRUMENT', 'OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'ENVELOPES', 'LFO', 'ARPEGGIATOR', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'SCOPE', 'LEVELS', 'OUTPUT', 'KEY · SCALE', 'VISUAL'];
     const SPECIAL = { isEnv: false, isMix: false, isXY: false, isGeq: false, isKeys: false, isOutFaders: false, isMeters: false, isScope: false, isArp: false, hasView: false, hasExp: false };
     const PANELR = 'box-sizing: border-box; background: linear-gradient(160deg, #F7BE12 0%, #EBAA00 60%, #D99A00 100%); border: 2px solid #1C1B19; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,236,160,.35); min-width: 0; ';
     // ---- green displays (svg drawn from rects + polylines)
@@ -69,11 +69,18 @@
         powOn: !offV, powName: (offV ? 'Turn on ' : 'Turn off ') + 'VISUAL', powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), VISUAL: !offV } }),
         numStyle: 'font-size: 12px; font-weight: 800; color: ' + (offV ? '#FFE9E0' : '#1C1B19') + '; background: ' + (offV ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (offV ? '; box-shadow: 0 0 6px #D8261C99' : '') };
       all.push(byT.VISUAL); }
+    // INSTRUMENT (20): sound categories + category-aware random sounds, drawn by ui/instrument.js inside <tf-ins>
+    if (byT.SCOPE) { const offI = !!wOff.INSTRUMENT;
+      byT.INSTRUMENT = { ...byT.SCOPE, ...SPECIAL, num: '20', title: 'INSTRUMENT', sub: '22 CATEGORIES · RANDOM BY TYPE', blocks: [], full: false, viewFlip: null, hasLock: false, hasG: false,
+        powOn: !offI, powName: (offI ? 'Turn on ' : 'Turn off ') + 'INSTRUMENT', powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), INSTRUMENT: !offI } }),
+        numStyle: 'font-size: 12px; font-weight: 800; color: ' + (offI ? '#FFE9E0' : '#1C1B19') + '; background: ' + (offI ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (offI ? '; box-shadow: 0 0 6px #D8261C99' : '') };
+      all.push(byT.INSTRUMENT); }
     this.rackMods = all;
     const device = (m) => {
       const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || (moved ? 'compact' : 'graph'), sw = viewSw(m, v);
       // keep the window's own BASIC / FULL view in step with the rack view (one flip, after this render)
       if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) queueMicrotask(() => m.viewFlip());
+      if (t === 'INSTRUMENT') return { ...m, ...SPECIAL, ...sw, isIns: true, insMode: v, rk: t, blocks: [], body: 'display: block', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
       if (t === 'VISUAL') return { ...m, ...SPECIAL, ...sw, isVis: true, visMode: v, rk: t, blocks: [], body: 'display: block', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
       if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, hasLock: false, rk: t, sub: moved ? FROM[t] : '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
         style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
@@ -203,10 +210,10 @@
     const full = !!this.state.ioFull;
     const J = { 'OSC A': ['OUT', '>FM IN'], 'A / B MIX': ['OUT'], 'OSC B': ['OUT', 'FM OUT'], 'NOISE': ['OUT'], 'SUB': ['OUT'], 'PITCH · GLIDE': ['PITCH'],
       'DRIVE': ['>IN', 'OUT'], 'FILTER': ['>IN', 'OUT', '>CUT CV'], 'ENVELOPES': ['AMP', 'FILT'], 'LFO': ['OUT'], 'ARPEGGIATOR': ['GATE'], 'EFFECTS': ['>IN', 'OUT'],
-      'GRAPHIC EQ': ['>IN', 'OUT'], 'FX X/Y PADS': ['X', 'Y'], 'SCOPE': ['>IN', 'OUT'], 'OUTPUT': ['MAIN'], 'KEY · SCALE': ['PITCH'], 'VISUAL': ['>AUDIO L', '>AUDIO R', 'VIDEO'] }[d.title] || [];
+      'GRAPHIC EQ': ['>IN', 'OUT'], 'FX X/Y PADS': ['X', 'Y'], 'SCOPE': ['>IN', 'OUT'], 'OUTPUT': ['MAIN'], 'KEY · SCALE': ['PITCH'], 'VISUAL': ['>AUDIO L', '>AUDIO R', 'VIDEO'], 'INSTRUMENT': ['>MIDI', 'MIDI'] }[d.title] || [];
     const JF = { 'OSC A': ['>PITCH', '>SHAPE', '>SYNC'], 'A / B MIX': ['>A IN', '>B IN', '>XFADE'], 'OSC B': ['>PITCH', '>SHAPE'], 'NOISE': ['>LEVEL'], 'SUB': ['>PITCH'], 'PITCH · GLIDE': ['>GLIDE'],
       'DRIVE': ['>AMT'], 'FILTER': ['>RES CV', 'LP OUT', 'HP OUT'], 'ENVELOPES': ['>GATE', 'INV'], 'LFO': ['>RATE', '>RESET', 'INV'], 'ARPEGGIATOR': ['PITCH', '>CLOCK'], 'EFFECTS': ['>MIX', 'SEND', '>RET'],
-      'OUTPUT': ['L', 'R', 'SUB', 'MID', 'FX'], 'KEY · SCALE': ['>IN'], 'VISUAL': ['>SUB', '>MID', '>FX', '>ENV', '>LFO', '>GATE', '>CLOCK', 'SYNC'] }[d.title] || [];
+      'OUTPUT': ['L', 'R', 'SUB', 'MID', 'FX'], 'KEY · SCALE': ['>IN'], 'VISUAL': ['>SUB', '>MID', '>FX', '>ENV', '>LFO', '>GATE', '>CLOCK', 'SYNC'], 'INSTRUMENT': ['>MIDI', 'MIDI', '>RND TRIG', 'CAT CV'] }[d.title] || [];
     const jacks = J.concat(full ? JF : []).map((j) => { const inp = j[0] === '>'; return { lbl: inp ? j.slice(1) : j, plate: 'display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 1px 3px; border-radius: 3px; min-width: 34px; flex: none; background: ' + (inp ? 'transparent' : '#0B0B0A'),
       ring: inp ? '#C9C2AE' : '#F2B200' }; });
     return { isMod: true, isIO: true, rk: 'io:' + d.title, num: '', title: d.title, sub: '', blocks: [], jacks, body: 'display: none', powFlip: null,
