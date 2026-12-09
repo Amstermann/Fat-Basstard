@@ -71,7 +71,7 @@
         lockCol: lkV ? '#FFB43A' : '#7A7464', diceCol: lkV ? '#4A453A' : dV ? '#F2B200' : '#6A6352', shackle: lkV ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5',
         lockStyle: LB + 'cursor: pointer' + (lkV ? '; box-shadow: 0 0 0 2px #FFB43A66 inset' : ''), diceStyle: LB + (lkV ? 'cursor: not-allowed; opacity: .55' : 'cursor: pointer') + (dV && !lkV ? '; box-shadow: 0 0 0 2px #F2B20077 inset, 0 0 6px #F2B20088' : ''),
         lockFlip: () => this.setState({ locks: { ...(this.state.locks || {}), VISUAL: !lkV } }), roll: () => { if (!lkV) this.setState({ dice: { ...(this.state.dice || {}), VISUAL: !dV } }); } };
-      byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 6 ENGINES', blocks: [], full: false, viewFlip: null, ...diceV, hasG: false,
+      byT.VISUAL = { ...byT.SCOPE, ...SPECIAL, num: '19', title: 'VISUAL', sub: 'AUDIO-REACTIVE · 11 ENGINES · 125 STYLES', blocks: [], full: false, viewFlip: null, ...diceV, hasG: false,
         powOn: !offV, powName: (offV ? 'Turn on ' : 'Turn off ') + 'VISUAL', powFlip: () => this.setState({ winOff: { ...(this.state.winOff || {}), VISUAL: !offV } }),
         numStyle: 'font-size: 12px; font-weight: 800; color: ' + (offV ? '#FFE9E0' : '#1C1B19') + '; background: ' + (offV ? '#D8261C' : 'transparent') + '; border: 2px solid #1C1B19; border-radius: 50%; min-width: 22px; height: 22px; padding: 0 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; font-family: inherit' + (offV ? '; box-shadow: 0 0 6px #D8261C99' : '') };
       all.push(byT.VISUAL); }
