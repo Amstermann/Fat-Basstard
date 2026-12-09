@@ -20,6 +20,7 @@ public:
 
 private:
     void timerCallback() override;
+    juce::Rectangle<int> workArea() const;
     juce::var allParams();
     void setParams(const juce::var& list);
 

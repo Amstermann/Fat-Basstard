@@ -37,8 +37,12 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
         .withNativeFunction("setSize", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
             if (args.size() >= 2) {
                 // the page reports its real size: the window follows the content's height (BASIC/FULL views change it)
-                const int w = juce::jlimit(600, 4650, (int)args[0]);
-                const int h = juce::jlimit(200, TOFALOS_MAX_H, (int)args[1]);
+                // never bigger than the screen's work area (so the window does not run under the Windows taskbar);
+                // when the content is taller, the page scrolls inside the window
+                const auto wa = workArea();
+                const int w = juce::jlimit(600, juce::jmax(600, wa.getWidth()), (int)args[0]);
+                const int h = juce::jlimit(200, juce::jmax(200, juce::jmin(TOFALOS_MAX_H, wa.getHeight())), (int)args[1]);
+                setResizeLimits(600, 200, juce::jmax(600, wa.getWidth()), juce::jmax(200, juce::jmin(TOFALOS_MAX_H, wa.getHeight())));
                 proc.uiScale = (float)w / designW;
                 aspect = (double)w / h;
                 sizingFromPage = true;
@@ -68,14 +72,25 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
     web->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
 
     setResizable(true, true);
-    setResizeLimits(600, 200, 4650, TOFALOS_MAX_H);
+    const auto wa = workArea();
+    const int maxW = juce::jmax(600, wa.getWidth()), maxH = juce::jmax(200, juce::jmin(TOFALOS_MAX_H, wa.getHeight()));
+    setResizeLimits(600, 200, maxW, maxH);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio(aspect);
-    const int w = juce::roundToInt(designW * juce::jlimit(0.2f, 1.5f, proc.uiScale.load()));
-    setSize(w, juce::roundToInt(w / aspect));
+    const int w = juce::jmin(maxW, juce::roundToInt(designW * juce::jlimit(0.2f, 1.5f, proc.uiScale.load())));
+    setSize(w, juce::jmin(maxH, juce::roundToInt(w / aspect)));
     startTimerHz(20);
 }
 
 TofalosWebEditor::~TofalosWebEditor() { stopTimer(); }
+
+// usable screen area (without the taskbar) of the display the plugin is on, less room for the host's title bar
+juce::Rectangle<int> TofalosWebEditor::workArea() const {
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    const auto* d = isShowing() ? displays.getDisplayForRect(getScreenBounds()) : displays.getPrimaryDisplay();
+    if (d == nullptr) d = displays.getPrimaryDisplay();
+    if (d == nullptr) return { 0, 0, 4650, TOFALOS_MAX_H };
+    return d->userArea.withTrimmedTop(48);
+}
 
 void TofalosWebEditor::resized() {
     if (web) web->setBounds(getLocalBounds());

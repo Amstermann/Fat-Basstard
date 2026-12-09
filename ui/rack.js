@@ -8,7 +8,7 @@
   //  * right: I/O panel, one row per device at the device's height (rackAlign), BASIC / FULL jacks (visual only).
   rackUnits(units, X) {
     const st = this.state, monOpen = st.rackMon !== false, DW = 360, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
-    const open = st.rackOpen || { 'OSC A': true, 'FILTER': true, 'ENVELOPES': true }, wOff = st.winOff || {};
+    const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
     const byT = Object.fromEntries(all.map((m) => [m.title, m]));
     const ORDER = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'ENVELOPES', 'LFO', 'ARPEGGIATOR', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'SCOPE', 'LEVELS', 'OUTPUT', 'KEY · SCALE'];
@@ -55,24 +55,24 @@
     };
     const side = (ctls, extra, z) => ({ style: 'display: flex; flex-direction: column; min-width: 0; flex: none' + (extra || ''), grid: 'display: flex; flex-wrap: wrap; gap: 6px 6px; align-items: flex-end; align-content: center' + (z ? '; zoom: ' + z : ''),
       ctls, hasScreen: false, hasSel: false, hasTitle: false });
-    const foldBtn = (title, isOpen) => ({ hasFold: true, foldTxt: isOpen ? '▴ FOLD' : '▾ UNFOLD', foldName: (isOpen ? 'Fold ' : 'Unfold ') + title, foldOpen: isOpen,
-      foldStyle: 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 22px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; flex: none; cursor: pointer; margin: -4px 0 -4px -4px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: ' + (isOpen ? '#FFB43A' : '#C9C2AE'),
-      foldFlip: () => { const many = this.state.rackMany !== false, cur = this.state.rackOpen || open; this.setState({ rackOpen: many ? { ...cur, [title]: !isOpen } : { [title]: !isOpen } }); } });
+    // 3 views per device (the views designed on the VST board): FULL = the window's full view, COMPACT = its BASIC view,
+    // GRAPH = only its green display, centred (the column of displays)
+    const vBtn = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#9A937F') + '; border: 0; border-radius: 2px; height: 100%; padding: 0 7px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .08em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
+    const viewSw = (m, v) => ({ hasRv: true, rvBox: 'background: #1C1B19; border: 2px solid #000; border-radius: 3px; height: 22px; padding: 2px; box-sizing: border-box; display: flex; gap: 2px; flex: none; margin: -4px 0 -4px -4px',
+      rvFullStyle: vBtn(v === 'full'), rvCompStyle: vBtn(v === 'compact'), rvGraphStyle: vBtn(v === 'graph'), rvFullOn: v === 'full', rvCompOn: v === 'compact', rvGraphOn: v === 'graph',
+      rvFull: () => this.setRackView(m, 'full'), rvComp: () => this.setRackView(m, 'compact'), rvGraph: () => this.setRackView(m, 'graph') });
     const FROM = { SCOPE: 'SCOPE FROM MONITOR', OUTPUT: 'LED BARS FROM MONITOR', 'KEY · SCALE': 'KEYBOARD FROM MONITOR', ARPEGGIATOR: 'SEQUENCER FROM MONITOR' };
     const big = (t) => !monOpen && (t === 'OUTPUT' || t === 'SCOPE');
+    this.rackMods = all;
     const device = (m) => {
-      const t = m.title, moved = !monOpen && !!FROM[t], isOpen = open[t] !== undefined ? !!open[t] : moved;
-      const f = foldBtn(t, isOpen), d = dispFor(t, m, big(t)), c = ctlsOf(m), sel = (m.blocks || []).find((b) => b && b.hasSel);
-      if (!isOpen) {
-        const small = c.filter((q) => q.isKnob).slice(0, 2);
-        return { ...m, ...SPECIAL, ...f, hasG: false, rk: t, sub: moved ? FROM[t] : '', blocks: [disp(d, 50), side(small, '; justify-self: start', 0.6)], body: 'display: contents',
-          style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
-      }
-      const half = Math.ceil(c.length / 2), L = side(c.slice(0, half), '; justify-self: end'), R = side(c.slice(half), '; justify-self: start');
-      if (sel) { Object.assign(L, Object.fromEntries(Object.entries(sel).filter(([k]) => k.startsWith('sel'))), { hasSel: true }); L.style = 'display: flex; flex-direction: row; gap: 10px; align-items: center; min-width: 0; flex: none; justify-self: end'; }
-      const h = t === 'SCOPE' ? 220 : big(t) ? 200 : t === 'ENVELOPES' ? 170 : 130;
-      return { ...m, ...SPECIAL, ...f, rk: t, sub: moved ? FROM[t] : m.sub, blocks: [L, disp(d, h), R], body: 'display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px',
-        style: PANELR + 'padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px' };
+      const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || (moved ? 'compact' : 'graph'), sw = viewSw(m, v);
+      // keep the window's own BASIC / FULL view in step with the rack view (one flip, after this render)
+      if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) queueMicrotask(() => m.viewFlip());
+      if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, rk: t, sub: moved ? FROM[t] : '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
+        style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
+      // COMPACT / FULL: the window exactly as designed (its BASIC or FULL view), centred on the faceplate
+      return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, body: (m.body || '') + '; justify-content: center; align-self: center',
+        style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
     };
     const inRack = ORDER.filter((t) => byT[t] && t !== 'LEVELS' && (monOpen ? t !== 'SCOPE' : true));
     const devList = inRack.map((t) => device(byT[t]));
@@ -87,6 +87,19 @@
     mods.push({ isGap: true }, { isStack: true, mods: devList.map((d) => this.ioRow(d)), sf: '0 0 340px; ' + dark + 'padding: 6px 4px; gap: 4px; ' });
     if (!this.rackAlignTimer) this.rackAlignTimer = setInterval(() => this.rackAlign(), 150);
     return [{ mods }];
+  }
+  // one device's view; FULL / COMPACT also switch the window's own BASIC / FULL view. KEEP MANY OPEN off: the others go to GRAPH
+  setRackView(m, v) {
+    const cur = this.state.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, many = this.state.rackMany !== false;
+    const next = many || v === 'graph' ? { ...cur, [m.title]: v } : { [m.title]: v };
+    if (!many && v !== 'graph') for (const t in cur) if (t !== m.title) next[t] = 'graph';
+    this.setState({ rackView: next });
+    if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) m.viewFlip();
+  }
+  setAllViews(v) {
+    const mods = this.rackMods || [];
+    this.setState({ rackView: Object.fromEntries(mods.map((m) => [m.title, v])) });
+    if (v !== 'graph') for (const m of mods) if (m.viewFlip && (v === 'full') !== !!m.full) m.viewFlip();
   }
   // dark MONITOR panel: what you see and hear (the controls are on the faceplates)
   monitorPanel(X, disp, scope, leds, keys, steps, lv, show) {
@@ -129,7 +142,7 @@
     const B = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#C9C2AE') + '; border: 2px solid #000; border-radius: 3px; height: 28px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: .1em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
     const tg = (k) => ({ lbl: { scope: 'SCOPE', keys: 'KEYS', leds: 'LEDS', seq: 'SEQ' }[k], on: !!show[k], style: B(!!show[k]), pick: () => this.setState({ rackShow: { ...show, [k]: !show[k] } }) });
     return { rackMonStyle: B(mon), rackMonTxt: mon ? '◂ MONITOR' : '▸ MONITOR', rackMonOn: mon, rackMonFlip: () => this.setState({ rackMon: !mon }),
-      rackAllStyle: B(false), rackAll: () => this.setState({ rackOpen: Object.fromEntries(titles.map((t) => [t, true])) }), rackNone: () => this.setState({ rackOpen: Object.fromEntries(titles.map((t) => [t, false])) }),
+      rackAllStyle: B(false), rackAllFull: () => this.setAllViews('full'), rackAllComp: () => this.setAllViews('compact'), rackAllGraph: () => this.setAllViews('graph'),
       rackManyStyle: B(many), rackManyOn: many, rackManyFlip: () => this.setState({ rackMany: !many }),
       rackShows: ['scope', 'keys', 'leds', 'seq'].map(tg), ioBasicStyle: B(!ioF), ioFullStyle: B(ioF), ioBasic: () => this.setState({ ioFull: false }), ioFullPick: () => this.setState({ ioFull: true }) };
   }

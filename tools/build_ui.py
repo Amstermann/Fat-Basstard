@@ -30,8 +30,10 @@ if RACK:
     BAR = ('<div style="display: flex; align-items: center; gap: 8px; padding: 0 20px 10px; flex-wrap: wrap">'
         '<button class="tf-btn" onClick="{{rackMonFlip}}" aria-pressed="{{rackMonOn}}" style="{{rackMonStyle}}">{{rackMonTxt}}</button>'
         '<span style="font-size: 16px; font-weight: 800; letter-spacing: .16em; color: #F2B200; margin: 0 8px 0 18px">RACK VIEW</span>'
-        '<button class="tf-btn" onClick="{{rackAll}}" style="{{rackAllStyle}}">UNFOLD ALL</button>'
-        '<button class="tf-btn" onClick="{{rackNone}}" style="{{rackAllStyle}}">FOLD ALL</button>'
+        '<span style="font-size: 13px; font-weight: 800; letter-spacing: .14em; color: #9A937F">ALL</span>'
+        '<button class="tf-btn" onClick="{{rackAllFull}}" style="{{rackAllStyle}}">FULL</button>'
+        '<button class="tf-btn" onClick="{{rackAllComp}}" style="{{rackAllStyle}}">COMPACT</button>'
+        '<button class="tf-btn" onClick="{{rackAllGraph}}" style="{{rackAllStyle}}">GRAPH</button>'
         '<button class="tf-btn" onClick="{{rackManyFlip}}" aria-pressed="{{rackManyOn}}" style="{{rackManyStyle}}">KEEP MANY OPEN</button>'
         '<span style="flex: 1"></span>'
         '<sc-for list="{{rackShows}}" as="rs"><button class="tf-btn" onClick="{{rs.pick}}" aria-pressed="{{rs.on}}" style="{{rs.style}}">{{rs.lbl}}</button></sc-for>'
@@ -40,11 +42,13 @@ if RACK:
         '<button class="tf-btn" onClick="{{ioFullPick}}" style="{{ioFullStyle}}">FULL</button></div>\n')
     xdc = sub1(xdc, '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"',
         BAR + '<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 20px">\n<sc-for list="{{units}}"')
-    FOLD = ('<sc-if value="{{%s.hasFold}}" hint-placeholder-val="{{ false }}"><button class="tf-btn" onClick="{{%s.foldFlip}}" aria-pressed="{{%s.foldOpen}}" '
-        'aria-label="{{%s.foldName}}" title="{{%s.foldName}}" style="{{%s.foldStyle}}">{{%s.foldTxt}}</button></sc-if>')
+    FOLD = ('<sc-if value="{{%s.hasRv}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Device view" style="{{%s.rvBox}}">'
+        '<button class="tf-btn" onClick="{{%s.rvFull}}" aria-pressed="{{%s.rvFullOn}}" style="{{%s.rvFullStyle}}">FULL</button>'
+        '<button class="tf-btn" onClick="{{%s.rvComp}}" aria-pressed="{{%s.rvCompOn}}" style="{{%s.rvCompStyle}}">COMPACT</button>'
+        '<button class="tf-btn" onClick="{{%s.rvGraph}}" aria-pressed="{{%s.rvGraphOn}}" style="{{%s.rvGraphStyle}}">GRAPH</button></div></sc-if>')
     for m in ('m', 'm2'):
         xdc = sub1(xdc, '<span style="{{%s.viewLens}}">FULL</span></button>\n</sc-if>' % m,
-            '<span style="{{%s.viewLens}}">DETAIL</span></button>\n</sc-if>\n' % m + FOLD % ((m,) * 7))
+            '<span style="{{%s.viewLens}}">DETAIL</span></button>\n</sc-if>\n' % m + FOLD % ((m,) * 11))
     # green faceplate / monitor displays: rects + polylines in one svg
     xdc = sub1(xdc, '<sc-if value="{{b.hasScreen}}" hint-placeholder-val="{{ false }}">',
         '<sc-if value="{{b.hasDisp}}" hint-placeholder-val="{{ false }}"><svg viewBox="{{b.vb}}" width="100%" height="{{b.dh}}" preserveAspectRatio="none" '
@@ -90,7 +94,7 @@ page = f'''<!doctype html>
 <meta charset="utf-8">
 <title>{'Tofalos Rack' if RACK else 'Tofalos'}</title>
 <style>
-{faces}html,body{{margin:0;background:#23221F;overflow:hidden}}
+{faces}html,body{{margin:0;background:#23221F;overflow-x:hidden;overflow-y:auto}}
 #dc-root{{transform-origin:0 0}}
 </style>
 </head>
