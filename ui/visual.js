@@ -141,9 +141,9 @@
   const KEY = 'tofalosVis1';
   const S = (() => { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     const d = { cur: clone(FACTORY[0]), bands: BANDS.map((_, i) => ({ sens: 0.5, smooth: 0.3, thr: 0.05, atk: 5, rel: i < 2 ? 160 : 220, gain: 0 })),
-      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], bank: 'CLASSIC', tab: 'MODULATION', band: 1, eqOn: true, pad: { hx: 0, hy: 1, ax: 0.5, ay: 0.5 } };
+      tl: { auto: false, every: '4 BARS', mode: 'FADE', fin: 1.5, fout: 2.5, prob: 1, order: 'NEXT' }, cam: { dev: '', mix: 0.7, fx: 'DIRECT', blend: 'SCREEN' }, out: { aspect: '16:9', q: 'MED', fps: 60 }, user: [], fav: [], bank: 'CLASSIC', rh: { fx: {}, tr: null, scale: 'STRAIGHT', dice: false, lock: false }, tab: 'MODULATION', band: 1, eqOn: true, pad: { hx: 0, hy: 1, ax: 0.5, ay: 0.5 } };
     if (!(s && s.cur && s.bands)) return d;
-    const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) }, pad: { ...d.pad, ...(s.pad || {}) } };
+    const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) }, pad: { ...d.pad, ...(s.pad || {}) }, rh: { ...d.rh, ...(s.rh || {}) } };
     if (typeof o.tl.every === 'number') o.tl.every = { 4: '1 BAR', 8: '2 BARS', 16: '4 BARS', 32: '8 BARS', 64: '16 BARS' }[o.tl.every] || '4 BARS';
     if (o.tl.mode === 'CROSSFADE') o.tl.mode = 'FADE'; return o; })();
   let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }, 300); };
@@ -536,32 +536,50 @@
     sc.parts = parts;
   }
   // list = [[scene, alpha, values], ...]: scenes are added on top of each other, so alphas that sum to 1 cross-fade
-  function present(canvas, list, cover) {
+  // transitions from the RHYTHM pad: 'mask' = the new look is revealed through a growing shape, 'xf' = it moves in
+  const TRX = { 'WIPE ▸': 'mask', 'WIPE ▾': 'mask', IRIS: 'mask', SLICES: 'mask', GLITCH: 'mask', 'ZOOM IN': 'xf', SPIN: 'xf' };
+  const MASK = {
+    'WIPE ▸': (p, x, y, w, h, k) => p.rect(x, y, w * k, h), 'WIPE ▾': (p, x, y, w, h, k) => p.rect(x, y, w, h * k),
+    IRIS: (p, x, y, w, h, k) => { const r = Math.max(0.5, k * Math.hypot(w, h) / 2); p.moveTo(x + w / 2 + r, y + h / 2); p.arc(x + w / 2, y + h / 2, r, 0, TAU); },
+    SLICES: (p, x, y, w, h, k) => { for (let i = 0; i < 8; i++) { const sw = (w / 8) * k; p.rect(x + i * w / 8 + (w / 8 - sw) / 2, y, sw, h); } },
+    GLITCH: (p, x, y, w, h, k, seed) => { for (let i = 0; i < 14; i++) if (hsh(seed + i) < k * 1.02) p.rect(x, y + i * h / 14, w, h / 14 + 0.5); } };
+  function present(canvas, list, cover, R) {
     if (!canvas) return; const r = canvas.getBoundingClientRect(); if (r.width < 4) return;
     const cw = Math.min(1920, Math.round(r.width * Math.min(2, window.devicePixelRatio || 1))), ch = Math.round(cw * r.height / r.width);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     const c = canvas.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.filter = 'none'; c.fillStyle = '#000'; c.fillRect(0, 0, cw, ch);
     const k = (cover ? Math.max : Math.min)(cw / W, ch / H), dw = W * k, dh = H * k, ox = (cw - dw) / 2, oy = (ch - dh) / 2;
-    for (const [sc, a, v] of list) { if (a <= 0.002) continue;
+    R = R || {}; c.save(); if (R.flip) { c.translate(cw, 0); c.scale(-1, 1); } if (R.shx || R.shy) c.translate((R.shx || 0) * cw, (R.shy || 0) * ch);
+    const hue = R.hue ? ' hue-rotate(' + R.hue + 'deg)' : '';
+    for (const [sc, a, v, m] of list) { if (a <= 0.002) continue;
+      c.save();
+      if (m && TRX[m.mode] === 'mask') { const p = new Path2D(); if (m.role === 'old') p.rect(0, 0, cw, ch); MASK[m.mode](p, ox, oy, dw, dh, m.k, m.seed); c.clip(p, 'evenodd'); }
+      else if (m && m.role === 'new' && TRX[m.mode] === 'xf') { const s = m.mode === 'SPIN' ? 0.4 + 0.6 * m.k : 0.15 + 0.85 * m.k; c.translate(cw / 2, ch / 2); if (m.mode === 'SPIN') c.rotate((1 - m.k) * Math.PI); c.scale(s, s); c.translate(-cw / 2, -ch / 2); }
       c.globalCompositeOperation = 'lighter'; c.globalAlpha = a;
-      c.filter = 'saturate(' + v.sat.toFixed(2) + ') brightness(' + v.bright.toFixed(2) + ') contrast(' + v.contrast.toFixed(2) + ')' + (v.blur > 0.05 ? ' blur(' + (v.blur * k).toFixed(1) + 'px)' : '');
+      c.filter = 'saturate(' + v.sat.toFixed(2) + ') brightness(' + v.bright.toFixed(2) + ') contrast(' + v.contrast.toFixed(2) + ')' + hue + (v.blur > 0.05 ? ' blur(' + (v.blur * k).toFixed(1) + 'px)' : '');
       c.drawImage(sc.acc, ox, oy, dw, dh);
-      if (v.glow > 0.02) { c.filter = 'blur(' + (6 * k).toFixed(1) + 'px) brightness(' + (1 + v.glow).toFixed(2) + ')'; c.globalAlpha = a * v.glow; c.drawImage(sc.acc, ox, oy, dw, dh); }
-      c.filter = 'none'; if (v.flash > 0.01) { c.globalAlpha = 1; c.fillStyle = 'rgba(255,255,255,' + (v.flash * 0.55 * a).toFixed(3) + ')'; c.fillRect(ox, oy, dw, dh); } }
-    c.filter = 'none'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+      if (v.glow > 0.02) { c.filter = 'blur(' + (6 * k).toFixed(1) + 'px) brightness(' + (1 + v.glow).toFixed(2) + ')' + hue; c.globalAlpha = a * v.glow; c.drawImage(sc.acc, ox, oy, dw, dh); }
+      c.filter = 'none'; if (v.flash > 0.01) { c.globalAlpha = 1; c.fillStyle = 'rgba(255,255,255,' + (v.flash * 0.55 * a).toFixed(3) + ')'; c.fillRect(ox, oy, dw, dh); }
+      c.restore(); }
+    c.restore(); c.filter = 'none'; c.globalAlpha = 1;
+    if (R.rgb > 0.001) { const d = R.rgb * cw; c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.6; c.filter = 'hue-rotate(120deg)'; c.drawImage(canvas, d, 0); c.filter = 'hue-rotate(240deg)'; c.drawImage(canvas, -d, d * 0.3); c.filter = 'none'; c.globalAlpha = 1; }
+    if (R.strobe > 0) { c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(255,255,255,' + (0.9 * R.strobe).toFixed(3) + ')'; c.fillRect(0, 0, cw, ch); }
+    if (R.inv) { c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(0, 0, cw, ch); }
+    if (R.black > 0) { c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(0,0,0,' + R.black + ')'; c.fillRect(0, 0, cw, ch); }
+    c.globalCompositeOperation = 'source-over';
   }
 
   // ---- changing visuals: FADE = the new visual fades in (FADE IN) while the old one keeps running and fades out (FADE OUT);
   // MORPH = one visual whose settings glide to the new ones; ZOOM = fade with a zoom push; CUT = at once
   const numBlend = (a, b, k) => { const o = {}; for (const d of DEST) o[d[0]] = lerp(a[d[0]], b[d[0]], k); return o; };
   const smooth = (k) => k * k * (3 - 2 * k);
-  function loadPreset(p, how, auto) {
+  function loadPreset(p, how, auto, dur) {
     let mode = how || 'CUT'; if (mode === 'RANDOM') mode = pick(['FADE', 'MORPH', 'ZOOM']); if (mode === 'CROSSFADE') mode = 'FADE';
-    const fin = S.tl.fin, fout = S.tl.fout, now = performance.now() / 1000;
+    const fin = dur != null ? dur : S.tl.fin, fout = dur != null ? dur : S.tl.fout, now = performance.now() / 1000;
     if (tr) recycle(tr.sc);
     if (mode === 'CUT' || (fin < 0.02 && fout < 0.02)) tr = null;
     else if (mode === 'MORPH') tr = { mode, from: clone(S.cur), t0: now, fin: Math.max(0.05, fin) };
-    else { tr = { mode, from: S.cur, sc: scA, t0: now, fin, fout }; scA = getScene(); }
+    else { tr = { mode, from: S.cur, sc: scA, t0: now, fin, fout, seed: Math.random() * 1000 }; scA = getScene(); }
     S.cur = clone(p); if (!tr || !tr.sc) scA.ms = []; modState = scA.ms;
     if (auto) ui.dirty = true; else { save(); ui.refresh && ui.refresh(); }
   }
@@ -575,20 +593,59 @@
     return (t * ((h && h.bpm) || A.bpm || 120)) / 60; };
   let lastStep = null;
   function autoStep(t) {
-    if (!S.tl.auto) { lastStep = null; return; }
+    if (!S.tl.auto || (S.rh.tr && S.rh.tr.rate >= 0)) { lastStep = null; return; }
     const step = Math.floor(beatPos(t) / (DIVS[S.tl.every] || 16) + 1e-6);
     if (lastStep === null || step < lastStep) { lastStep = step; return; } if (step === lastStep) return; lastStep = step;
     if (Math.random() > S.tl.prob) return;
-    const list = playlist(), i = list.findIndex((p) => p.name === S.cur.name);
-    loadPreset(S.tl.order === 'GENERATE' ? generate() : list[S.tl.order === 'RANDOM' ? Math.floor(Math.random() * list.length) : (i + 1) % list.length], S.tl.mode, true);
+    loadPreset(nextLook(), S.tl.mode, true);
   }
+  function nextLook() { const list = playlist(), i = list.findIndex((p) => p.name === S.cur.name);
+    return S.tl.order === 'GENERATE' ? generate() : list[S.tl.order === 'RANDOM' ? Math.floor(Math.random() * list.length) : (i + 1) % list.length]; }
   // 7-band analysis: own dice (follow RANDOM) + lock (never randomized)
   const rr = (a, b) => a + Math.random() * (b - a);
   function rollAnalysis() { if (!S.anDice || S.anLock) return false;
     S.bands.forEach((b, i) => { b.sens = +rr(0.3, 0.85).toFixed(2); b.smooth = +rr(0.1, 0.6).toFixed(2); b.thr = +rr(0, 0.2).toFixed(2); b.atk = Math.round(rr(1, 40));
       b.rel = Math.round(i < 2 ? rr(150, 600) : rr(60, 400)); b.gain = +rr(-6, 6).toFixed(1); });
     save(); ui.refresh(); return true; }
-  const randomNow = () => { rollAnalysis(); loadPreset(generate(), S.tl.mode === 'CUT' ? 'CUT' : S.tl.mode); };
+  // ---- RHYTHM: effects fired on the beat (rows) at a note value (columns), plus one transition row that changes the
+  // look on its beat. Locked to the DAW grid like the AUTO changes; RHYTHM SCALE turns every column into triplets,
+  // dotted notes or swung pairs.
+  const RH_FX = ['STROBE', 'ZOOM PUMP', 'SHAKE', 'RGB SPLIT', 'MIRROR FLIP', 'HUE JUMP', 'BLACKOUT', 'INVERT'];
+  const RH_TR = ['FADE', 'WIPE ▸', 'WIPE ▾', 'IRIS', 'ZOOM IN', 'SPIN', 'SLICES', 'GLITCH'];
+  const RH_RATES = ['1/32', '1/16', '1/8', '1/4', '1/2', '1 BAR', '2 BARS', '4 BARS'], RH_BEATS = [1 / 8, 1 / 4, 1 / 2, 1, 2, 4, 8, 16];
+  const RH_SCALES = ['STRAIGHT', 'TRIPLET', 'DOTTED', 'SWING'];
+  const rhLen = (ri) => RH_BEATS[ri] * (S.rh.scale === 'TRIPLET' ? 2 / 3 : S.rh.scale === 'DOTTED' ? 1.5 : 1);
+  // hit number n and the time since that hit in steps (ph); SWING delays every second hit
+  function rhPhase(bp, ri) { const L = rhLen(ri);
+    if (S.rh.scale === 'SWING') { const P = 2 * L, u = bp / P, n = Math.floor(u), f = u - n, sw = 0.62; return f < sw ? { n: 2 * n, ph: 2 * f } : { n: 2 * n + 1, ph: 2 * (f - sw) }; }
+    const u = bp / L, n = Math.floor(u); return { n, ph: u - n }; }
+  const hsh = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  let rhLast = null; const rhEnv = {};
+  function rhythm(t, v) {
+    const R = { strobe: 0, shx: 0, shy: 0, rgb: 0, flip: false, hue: 0, black: 0, inv: false }, bp = beatPos(t);
+    for (const fx of RH_FX) { const ri = S.rh.fx[fx]; if (ri == null || ri < 0) { rhEnv[fx] = 0; continue; }
+      const { n, ph } = rhPhase(bp, ri), e = Math.exp(-ph * 5); rhEnv[fx] = e;
+      if (fx === 'STROBE') R.strobe = e > 0.25 ? e : 0;
+      else if (fx === 'ZOOM PUMP') v.zoom = clamp(v.zoom * (1 + 0.3 * e), 0.5, 2);
+      else if (fx === 'SHAKE') { R.shx = (hsh(n) - 0.5) * 0.08 * e; R.shy = (hsh(n + 7) - 0.5) * 0.08 * e; }
+      else if (fx === 'RGB SPLIT') R.rgb = 0.025 * e;
+      else if (fx === 'MIRROR FLIP') R.flip = n % 2 === 1;
+      else if (fx === 'HUE JUMP') R.hue = Math.round(hsh(n) * 6) * 60;
+      else if (fx === 'BLACKOUT') R.black = ph > 0.5 ? 0.92 : 0;
+      else if (fx === 'INVERT') R.inv = n % 2 === 1; }
+    const T = S.rh.tr;
+    if (T && T.rate >= 0) { const { n } = rhPhase(bp, T.rate); rhEnv.TR = Math.exp(-rhPhase(bp, T.rate).ph * 5);
+      if (rhLast === null || n < rhLast) rhLast = n;
+      else if (n !== rhLast) { rhLast = n; const bpm = (A.host && A.host.bpm > 0 ? A.host.bpm : A.bpm) || 120, stepSec = rhLen(T.rate) * 60 / bpm;
+        loadPreset(nextLook(), T.kind, true, clamp(Math.max(S.tl.fin, 0.08), 0.08, stepSec * 0.9)); } }
+    else { rhLast = null; rhEnv.TR = 0; }
+    return R; }
+  function rollRhythm(force) { if (S.rh.lock || !(S.rh.dice || force)) return false;
+    const fx = {}, pool = RH_FX.slice(); for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) { const f = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      fx[f] = ['STROBE', 'BLACKOUT', 'INVERT', 'MIRROR FLIP'].includes(f) ? pick([3, 4, 5]) : pick([1, 2, 3, 3, 4, 5]); }
+    S.rh.fx = fx; S.rh.tr = Math.random() < 0.75 ? { kind: pick(RH_TR), rate: pick([5, 6, 7]) } : null; S.rh.scale = pick(['STRAIGHT', 'STRAIGHT', 'TRIPLET', 'DOTTED', 'SWING']);
+    save(); const h = document.querySelector('tf-vis'); if (h && h.__mode) ui.build(h, h.__mode); return true; }
+  const randomNow = () => { rollAnalysis(); rollRhythm(); loadPreset(generate(), S.tl.mode === 'CUT' ? 'CUT' : S.tl.mode); };
   // ---- preset generator / mutation / A-B morph
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   function generate() {
@@ -640,14 +697,15 @@
       if (tr && tr.mode === 'MORPH') { const k = clamp((tn - tr.t0) / tr.fin, 0, 1), kk = smooth(k);
         if (k >= 1) tr = null; else { base = numBlend(tr.from.base, base, kk); layersList = tr.from.layers.map((l) => [l, l.op * (1 - kk)]).concat(layersList.map(([l, o]) => [l, o * kk])); } }
       PW = 0.06 + 0.94 * S.pad.hy; let v = modulate(base, cur.mods, t, dt, scA.ms); v = atmo(runEq(v, t, frame)); ui.v = v;
-      let aNew = 1;
+      const RX = rhythm(t, v = { ...v }); let aNew = 1, mNew = null;
       if (tr && tr.sc) { const e = tn - tr.t0, ki = tr.fin > 0.02 ? clamp(e / tr.fin, 0, 1) : 1, ko = tr.fout > 0.02 ? clamp(e / tr.fout, 0, 1) : 1;
         if (ki >= 1 && ko >= 1) { recycle(tr.sc); tr = null; }
-        else { const vo = atmo(modulate(tr.from.base, tr.from.mods, t, dt, tr.sc.ms)); render(vo, t, tr.from.layers.map((l) => [l, l.op]), tr.sc); list.push([tr.sc, 1 - smooth(ko), vo]);
-          aNew = smooth(ki); ui.fade = [ki, ko]; if (tr.mode === 'ZOOM') v = { ...v, zoom: clamp(v.zoom * (1 + (1 - aNew) * 0.8), 0.5, 2) }; } }
-      render(v, t, layersList, scA); list.push([scA, aNew, v]); frame++;
-      if (host && host.shadowRoot) present(host.shadowRoot.querySelector('canvas.scr'), list, ui.mode !== 'full');
-      if (fsEl) present(fsEl.querySelector('canvas'), list, true);
+        else { const vo = atmo(modulate(tr.from.base, tr.from.mods, t, dt, tr.sc.ms)); render(vo, t, tr.from.layers.map((l) => [l, l.op]), tr.sc);
+          const mk = TRX[tr.mode], k = smooth(ki); list.push([tr.sc, mk === 'mask' ? 1 : 1 - smooth(ko), vo, mk ? { mode: tr.mode, k, role: 'old', seed: tr.seed } : null]);
+          aNew = mk === 'mask' ? 1 : k; mNew = mk ? { mode: tr.mode, k, role: 'new', seed: tr.seed } : null; ui.fade = [ki, ko]; if (tr.mode === 'ZOOM') v = { ...v, zoom: clamp(v.zoom * (1 + (1 - aNew) * 0.8), 0.5, 2) }; } }
+      render(v, t, layersList, scA); list.push([scA, aNew, v, mNew]); frame++;
+      if (host && host.shadowRoot) present(host.shadowRoot.querySelector('canvas.scr'), list, ui.mode !== 'full', RX);
+      if (fsEl) present(fsEl.querySelector('canvas'), list, true, RX);
     }
     if (host && host.shadowRoot) ui.live(host.shadowRoot, off);
   }
@@ -665,6 +723,10 @@
   .xfl{font-weight:900;font-size:11.5px;letter-spacing:.08em;line-height:1.05;color:#F2B200;text-align:right;white-space:nowrap;margin-right:2px}
   .xfv{flex:none;min-width:78px;height:24px;display:flex;align-items:center;justify-content:center;padding:0 6px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:14px;letter-spacing:.05em;color:#7CFF6B;white-space:nowrap}
   .pnm{flex:1;min-width:0;height:24px;display:flex;align-items:center;justify-content:center;padding:0 4px;background:#0B140B;border:1px solid #000;border-radius:2px;font-weight:800;font-size:12px;color:#7CFF6B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rhg{padding:4px 6px;flex:1 1 420px}.rhr{display:flex;align-items:center;gap:3px;margin:2px 0}.rhl{width:86px;flex:none;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-align:right;padding-right:5px}
+  .rhl.fx{color:#FFB43A}.rhl.tr{color:#7CFF6B}.rhh{width:42px;flex:1 1 42px;font-size:10px;font-weight:800;text-align:center;color:#F2B200;white-space:nowrap}
+  .rc{width:42px;height:15px;flex:1 1 42px;background:#2E2A20;border-radius:2px;box-shadow:inset 0 1px 3px #000;cursor:pointer}.rc:hover{background:#4A453A}
+  .rc.on.fx{background:#FFB43A;box-shadow:0 0 7px 1px rgba(255,170,40,.6)}.rc.on.tr{background:#7CFF6B;box-shadow:0 0 7px 1px rgba(124,255,107,.6)}
   button.vb>span{min-height:18px;font-size:10.5px;padding:0 5px}
   button.on>span{background:#FFB43A;color:#1C1B19;box-shadow:0 0 10px 2px rgba(255,170,40,.55),inset 0 0 6px rgba(255,255,255,.5)}
   .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
@@ -705,6 +767,38 @@
     const ATM = 'linear-gradient(to right, rgba(40,90,160,.55), rgba(255,60,30,.55)), linear-gradient(to top, #0b0f18, #f4eccf)';
     ui.pads = [xyPad(parent, 'HUE FAMILY', sz, HUE, ['RED', 'MAGENTA'], '▲ ALL · ▼ ONE FAMILY', 'hx', 'hy', [0, 1]),
       xyPad(parent, 'ATMOSPHERE', sz, ATM, ['CALM', 'INTENSE'], '▲ BRIGHT · ▼ DARK + MISTY', 'ax', 'ay', [0.5, 0.5])]; }
+  // lock + dice buttons for a window header (same look as the rack windows)
+  function lockDice(hd, name, lk, dn, onLock, onDice) {
+    const lc = lk ? '#FFB43A' : '#7A7464', dc = lk ? '#4A453A' : dn ? '#F2B200' : '#6A6352';
+    const IB = 'background:#1C1B19;border:2px solid #000;border-radius:3px;width:22px;min-width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;flex:0 0 22px;min-height:0;box-sizing:border-box;';
+    const lb = document.createElement('button'); lb.setAttribute('style', IB + 'cursor:pointer' + (lk ? ';box-shadow:0 0 0 2px #FFB43A66 inset' : '')); lb.title = lb.ariaLabel = (lk ? 'Unlock ' : 'Lock ') + name + ' (locked = never randomized)'; lb.setAttribute('aria-pressed', lk);
+    lb.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="' + (lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5') + '" fill="none" stroke="' + lc + '" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="' + lc + '"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg>';
+    lb.onclick = onLock;
+    const db = document.createElement('button'); db.setAttribute('style', IB + (lk ? 'cursor:not-allowed;opacity:.55' : 'cursor:pointer') + (dn && !lk ? ';box-shadow:0 0 0 2px #F2B20077 inset,0 0 6px #F2B20088' : '')); db.setAttribute('aria-pressed', dn);
+    db.title = db.ariaLabel = lk ? name + ' is locked' : (dn ? 'Take ' + name + ' out of RANDOM' : 'Include ' + name + ' in RANDOM (RANDOM ALL and the VISUAL RANDOM)');
+    db.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="' + dc + '"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg>';
+    db.onclick = () => { if (!lk) onDice(); };
+    hd.appendChild(lb); hd.appendChild(db); }
+  // RHYTHM pad: rows = effects / transitions, columns = note values; click a cell = that row runs at that value
+  function rhythmWin(parent, host, mode) {
+    const w = el('<div class="grp rhw"><div class="sec" style="display:flex;align-items:center;gap:6px"><span style="flex:1">RHYTHM · SYNCED EFFECTS + TRANSITIONS (click a cell = on that note value, click again = off)</span></div><div class="row" style="gap:12px;flex-wrap:wrap"></div>'
+      + '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:5px"><span class="lbl" style="margin-right:2px">RHYTHM SCALE</span></div></div>'); parent.appendChild(w);
+    const rb = () => ui.build(host, mode);
+    lockDice(w.querySelector('.sec'), 'RHYTHM', !!S.rh.lock, !!S.rh.dice, () => { S.rh.lock = !S.rh.lock; save(); rb(); }, () => { S.rh.dice = !S.rh.dice; save(); rb(); });
+    ui.rhCells = [];
+    const grid = (title, names, kind) => { const g = el('<div class="dk rhg"><div class="rhr"><span class="rhl ' + kind + '">' + title + '</span>' + RH_RATES.map((r) => '<span class="rhh">' + r + '</span>').join('') + '</div></div>');
+      for (const nm of names) { const row = el('<div class="rhr"><span class="rhl ' + kind + '">' + nm + '</span></div>'); g.appendChild(row);
+        RH_RATES.forEach((r, j) => { const on = kind === 'fx' ? S.rh.fx[nm] === j : !!(S.rh.tr && S.rh.tr.kind === nm && S.rh.tr.rate === j);
+          const c = el('<span class="rc' + (on ? ' on ' + kind : '') + '" role="button" title="' + nm + ' · ' + r + '"></span>'); row.appendChild(c); if (on) ui.rhCells.push([c, kind === 'fx' ? nm : 'TR']);
+          c.onclick = () => { if (kind === 'fx') S.rh.fx[nm] = on ? -1 : j; else S.rh.tr = on ? null : { kind: nm, rate: j }; save(); rb(); }; }); }
+      return g; };
+    const gr = w.children[1]; gr.appendChild(grid('EFFECTS', RH_FX, 'fx')); gr.appendChild(grid('TRANSITIONS', RH_TR, 'tr'));
+    const bar = w.children[2];
+    for (const sc of RH_SCALES) bar.appendChild(B(sc, S.rh.scale === sc, () => { S.rh.scale = sc; save(); rb(); }));
+    bar.appendChild(el('<span style="flex:1"></span>'));
+    bar.appendChild(B('ALL OFF', false, () => { S.rh.fx = {}; S.rh.tr = null; save(); rb(); }));
+    bar.appendChild(B('⚄ RANDOM RHYTHM', false, () => rollRhythm(true)));
+    return w; }
   function drag(el, get, set, lo, hi, after) {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); ui.dragging = true; const y0 = e.clientY, v0 = get();
       const mv = (ev) => { const k = (ev.shiftKey ? 0.2 : 1) * (y0 - ev.clientY) / 160; set(clamp(v0 + k * (hi - lo), lo, hi)); after && after(); };
@@ -759,7 +853,7 @@
       const kn = el('<div style="display:flex;gap:2px"></div>'); side.appendChild(kn);
       knob(kn, 'FADE IN', () => S.tl.fin, (x) => (S.tl.fin = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 1.5);
       knob(kn, 'FADE OUT', () => S.tl.fout, (x) => (S.tl.fout = x), 0, 30, (x) => (x < 0.02 ? 'CUT' : x.toFixed(2) + ' s'), 2.5);
-      return; }
+      rhythmWin(box, host, mode); return; }
     // FULL
     const top = el('<div class="tabs"></div>'); box.appendChild(top);
     for (const t of ['AUDIO', 'VISUALS', 'MODULATION', 'EQUATIONS', 'TIMELINE', 'PRESETS']) top.appendChild(B(t, S.tab === t, () => { S.tab = t; save(); ui.build(host, mode); }));
@@ -811,6 +905,7 @@
     VISUALS(t, host, mode) { const c = S.cur;
       t.innerHTML = '<div class="sec">COLOUR + ATMOSPHERE · X/Y PADS over every look (double-click a pad = neutral)</div>';
       const pr = el('<div class="row" style="gap:16px;align-items:flex-start"></div>'); t.appendChild(pr); pads(pr, 170);
+      const rwrap = el('<div style="margin-top:6px"></div>'); t.appendChild(rwrap); rhythmWin(rwrap, host, mode);
       pr.appendChild(el('<div class="note" style="max-width:420px;align-self:center">HUE FAMILY: left to right picks the colour family (red, yellow, green, cyan, blue, magenta); up = every colour of the look, down = only that family.<br><br>ATMOSPHERE: left = calm and slow, right = intense (speed, spin, turbulence, flashes); up = bright and clear, down = dark and misty (blur, longer trails). Centre = the look as made.</div>'));
       const layers = () => { t.appendChild(el('<div class="sec" style="margin-top:6px">ENGINES · LAYERS (top to bottom = drawn first to last)</div>'));
       const tb = el('<div class="dk" style="padding:3px"><table><tr><th>LAYER</th><th>ON</th><th>ENGINE</th><th>OBJECT</th><th>OPACITY</th><th>BLEND</th><th>HUE +</th><th></th></tr></table></div>'); t.appendChild(tb); const T = tb.querySelector('table');
@@ -905,6 +1000,7 @@
   // live parts: meters, readouts, HUD, routing activity
   ui.live = function (root, off) {
     const ce = root.querySelector('.camerr'); if (ce) { const on = !!cam.err; ce.style.display = on ? 'block' : 'none'; if (on) ce.textContent = '✕ CAMERA: ' + cam.err + ' · ' + camHint(cam.err); }
+    if (ui.rhCells) for (const [c, k] of ui.rhCells) if (c.isConnected) c.style.filter = 'brightness(' + (0.7 + 0.9 * (rhEnv[k] || 0)).toFixed(2) + ')';
     const hud = root.querySelector('.hud'), hr = root.querySelector('.hudr');
     if (hud) hud.textContent = off ? 'VISUAL · OFF' : S.cur.name + (tr ? ' ▸ ' + tr.mode : '') + (AB.a && AB.b && AB.k > 0 ? ' · A↔B ' + Math.round(AB.k * 100) + ' %' : '') + (playing ? '' : ' · STOPPED');
     if (hr) hr.textContent = (A.host && A.host.bpm > 0 ? 'DAW ' + Math.round(A.host.bpm * 10) / 10 + (A.host.playing ? ' ▶' : '') : A.bpm ? 'BPM ' + A.bpm : 'BPM —') + ' · ' + (A.beat > 0.5 ? 'BEAT ●' : 'BEAT ○') + ' · ' + fps + ' FPS';
@@ -937,6 +1033,6 @@
     c.layers.forEach((l, i) => { const k = used.indexOf(l.eng); if (k >= 0) ln(E[k], Ly[i], '#36C5F0', l.on ? 0.8 : 0.15); });
     g.innerHTML = links + s;
   };
-  window.TofalosVisual = { S, A, ui, ENG, generate, mutate, randomNow, rollAnalysis, compileEq, factory: FACTORY, banks: BANK_ALL, library: LIBRARY };
+  window.TofalosVisual = { S, A, ui, ENG, generate, mutate, randomNow, rollAnalysis, rollRhythm, compileEq, factory: FACTORY, banks: BANK_ALL, library: LIBRARY };
   requestAnimationFrame(tick);
 })();
