@@ -124,15 +124,15 @@ faces = ''.join(
     for w in (500, 600, 700, 800))
 
 RACK_CSS = '''
-/* LEVELS & SCOPE (rack, SCOPE FULL): wave | vector | knobs on top, SUB/MID/OUT under the wave, L/R under the vector, meter switches bottom middle */
+/* LEVELS & SCOPE (rack, SCOPE FULL): wave | vector | knobs on top, SUB/MID/OUT under the wave, L/R under the vector, meter switches right of the L/R meter */
 [style*="--ls: 1"]{grid-template-columns:auto auto auto;align-items:start}
 [style*="--ls: 1"]>div,[style*="--ls: 1"]>div:first-child>div:first-child{display:contents!important}
-[style*="--ls: 1"]>div:first-child>div:nth-child(2){grid-column:3;grid-row:1/3;width:210px!important}
+[style*="--ls: 1"]>div:first-child>div:nth-child(2){grid-column:3;grid-row:1;width:210px!important}
 [style*="--ls: 1"]>div:last-child>div:nth-child(1){grid-column:1;grid-row:2;width:0;min-width:100%;box-sizing:border-box}
 [style*="--ls: 1"]>div:last-child>div:nth-child(2){grid-column:2;grid-row:2;align-self:stretch;width:0;min-width:100%;box-sizing:border-box}
 [style*="--ls: 1"]>div:last-child>div:nth-child(2){flex-direction:column!important;align-items:stretch!important;justify-content:center}
 [style*="--ls: 1"]>div:last-child>div:nth-child(2)>div{flex-direction:row!important;width:auto!important;gap:24px!important;justify-content:center}
-[style*="--ls: 1"]>div:last-child>div:nth-child(3){grid-column:1/4;grid-row:3;justify-self:center}
+[style*="--ls: 1"]>div:last-child>div:nth-child(3){grid-column:3;grid-row:2;align-self:center}
 
 [data-rk="KEY · SCALE"]:not([data-rv="graph"]) > div:nth-child(2) > div:first-child{zoom:1.72}
 [data-rk="ARPEGGIATOR"]:not([data-rv="graph"]) > div:nth-child(2) > div[style*="background:"]{zoom:1.12;order:1}
