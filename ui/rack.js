@@ -139,7 +139,7 @@
         style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
       // SCOPE in FULL view (monitor panel closed) also holds the whole LEVELS meter: one device "LEVELS & SCOPE" (Geo)
       if (t === 'SCOPE' && v === 'full') return { ...m, ...sw, hasView: false, rk: t, title: 'LEVELS & SCOPE', sub: '', ...this.rackScreenTop(m, this.rackShape(m, X)), isMeters: true,
-        body: 'display: flex; flex-direction: column; gap: 10px; align-items: center', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
+        body: '--ls: 1; display: grid; justify-content: center; gap: 10px', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
       // COMPACT / FULL: the window exactly as designed (its BASIC or FULL view), centred on the faceplate
       return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, ...this.rackScreenTop(m, this.rackShape(m, X)), style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
     };
