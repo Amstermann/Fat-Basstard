@@ -1724,7 +1724,14 @@ class Component extends DCLogic {
       out.push({ ...b, ctls: [], grid: 'display: none', hasTitle: false, hasSel: false, style: 'display: flex; flex-direction: column; order: -1; flex: 0 0 100%; box-sizing: border-box; padding: 0 calc(50% - 240px)' });
       if ((b.ctls || []).length || b.hasSel) out.push({ ...b, hasScreen: false, style: (b.style || '').replace(/(^|; )(width|flex|order|padding)\s*:[^;]*/g, '') + '; flex: none' });
     }
-    return { ...r, blocks: out, body: 'display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 26px; align-items: flex-start; justify-content: center; align-self: stretch' };
+    // drop empty parts (controls hidden in this view); knob rows centred under the display: one group = display width
+    // (its section line as wide as the display), several groups = each as wide as its knobs, the row centred
+    const vis = out.filter((b) => b && (b.hasScreen || !Array.isArray(b.ctls) || b.ctls.length || (b.hasSel && m.full) || b.hasTitle));
+    const parts = vis.filter((b) => !b.hasScreen), one = parts.length === 1;
+    const fin = vis.map((b) => (b.hasScreen ? b : { ...b,
+      style: (b.style || '') + (one ? '; width: 480px' : ''),
+      grid: (b.grid || '').replace(/width: \d+px/, 'width: auto') + '; justify-content: center' }));
+    return { ...r, blocks: fin, body: 'display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 26px; align-items: flex-start; justify-content: center; align-self: stretch' };
   }
   // one device's view; FULL / COMPACT also switch the window's own BASIC / FULL view. KEEP MANY OPEN off: the others go to GRAPH
   setRackView(m, v) {
