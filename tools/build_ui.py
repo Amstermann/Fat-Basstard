@@ -142,7 +142,8 @@ RACK_CSS = '''
 /* the 6 faders centred under the envelope display, VELOCITY on the right */
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"]{display:grid !important;grid-template-columns:92px repeat(6, minmax(0, 1fr)) 92px;justify-items:center;align-items:end}
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) div[style*="justify-content: space-between; align-items: flex-end"] > div:first-child{grid-column:2}
-[data-rk] > div:first-child > h3{cursor:grab;user-select:none}
+[data-rk]:not([data-rk^="io:"]) > div:first-child{cursor:grab;user-select:none}
+[data-rk] > div:first-child button{cursor:pointer}
 [data-rv="graph"] > div:first-child{grid-column:1 / -1;grid-row:1;flex-wrap:nowrap !important;border-bottom:0 !important;padding-bottom:0 !important}
 [data-rv="graph"] > div:nth-child(2) > *{grid-column:2;grid-row:1;position:relative;z-index:1}
 ''' if RACK else '''

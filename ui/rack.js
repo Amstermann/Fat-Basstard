@@ -7,7 +7,8 @@
   //    KEY · SCALE, sequencer on ARPEGGIATOR.
   //  * right: I/O panel, one row per device at the device's height (rackAlign), BASIC / FULL jacks (visual only).
   // rack widths (Geo: as narrow as possible for small screens): MONITOR | DEVICES | I/O
-  // device order: the person drags a device by its name to move it (Geo); kept in localStorage 'tofalosRackOrder'
+  // device order: the person drags a device by its title bar to move it (Geo); visual only, the sound chain does not change;
+  // the I/O rows follow (they are built from the same order). Kept in localStorage 'tofalosRackOrder'
   rackOrder(def) {
     if (!this.state.rackOrder) { let o = []; try { o = JSON.parse(localStorage.getItem('tofalosRackOrder') || '[]'); } catch (e) {} this.state.rackOrder = Array.isArray(o) ? o : []; }
     const o = this.state.rackOrder.filter((t) => def.includes(t));
@@ -20,8 +21,12 @@
     const devs = () => [...document.querySelectorAll('[data-rk]')].filter((d) => !d.getAttribute('data-rk').startsWith('io:') && d.parentElement && d.parentElement.querySelector(':scope > [data-rk="OSC A"], :scope > [data-rk="FILTER"]'));
     const target = (y) => { const list = devs().filter((d) => d !== drag.el); let k = list.findIndex((d) => { const r = d.getBoundingClientRect(); return y < r.top + r.height / 2; }); if (k < 0) k = list.length; return { list, k }; };
     document.addEventListener('pointerdown', (e) => {
-      const h = e.target.closest && e.target.closest('h3'), el = h && h.closest('[data-rk]');
-      if (!el || e.button !== 0 || !devs().includes(el) || h.parentElement !== el.firstElementChild) return;
+      // grab anywhere on the title bar that is not a button (name, sub text or empty space)
+      if (!e.target.closest || e.target.closest('button, select, input, a')) return;
+      let hd = e.target.closest('[data-rk] > div:first-child'), el = hd && hd.parentElement;
+      // the frame around the title bar counts too (GRAPH rows: the whole row outside the display)
+      if (!el && e.target.matches('[data-rk]')) { const b = e.target.children[1], r = b && b.getBoundingClientRect(); if (e.target.getAttribute('data-rv') === 'graph' || !r || e.clientY < r.top) el = e.target; }
+      if (!el || e.button !== 0 || !devs().includes(el)) return;
       drag = { el, y0: e.clientY, on: false, id: e.pointerId };
     }, true);
     document.addEventListener('pointermove', (e) => {
