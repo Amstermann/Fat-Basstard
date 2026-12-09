@@ -1074,6 +1074,6 @@
     c.layers.forEach((l, i) => { const k = used.indexOf(l.eng); if (k >= 0) ln(E[k], Ly[i], '#36C5F0', l.on ? 0.8 : 0.15); });
     g.innerHTML = links + s;
   };
-  window.TofalosVisual = { S, A, ui, ENG, generate, mutate, randomNow, rollAnalysis, rollRhythm, compileEq, factory: FACTORY, banks: BANK_ALL, library: LIBRARY };
+  window.TofalosVisual = { S, A, ui, ENG, save, rebuild: () => { const h = document.querySelector('tf-vis'); if (h && h.__mode) ui.build(h, h.__mode); }, generate, mutate, randomNow, rollAnalysis, rollRhythm, compileEq, factory: FACTORY, banks: BANK_ALL, library: LIBRARY };
   requestAnimationFrame(tick);
 })();

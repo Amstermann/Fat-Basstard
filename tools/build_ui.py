@@ -112,6 +112,7 @@ if not RACK and W != 3100:
     bridge = sub1(bridge, 'const BW = 3100;', 'const BW = %d;' % W)
     script = sub1(script, 'const BW = 3100, BH = 2240,', 'const BW = %d, BH = 2240,' % W)
 visual = ('<script>' + (ui / 'visual.js').read_text(encoding='utf-8') + '</script>\n<script>' + (ui / 'instrument.js').read_text(encoding='utf-8') + '</script>\n') if RACK else ''   # VISUAL device (rack only)
+visual += '<script>' + (ui / 'fxrack.js').read_text(encoding='utf-8') + '</script>\n'   # FX RACK save/load menu (both plugins)
 if RACK:
     bridge = sub1(bridge, 'const BW = 3100;', 'const BW0 = %d;' % W)
     # rack width follows the PANELS switch (window.__tfBW, set by rackBar)
