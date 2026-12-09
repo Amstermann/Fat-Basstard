@@ -341,7 +341,13 @@
     const list = playlist(), i = list.findIndex((p) => p.name === S.cur.name);
     loadPreset(S.tl.order === 'GENERATE' ? generate() : list[S.tl.order === 'RANDOM' ? Math.floor(Math.random() * list.length) : (i + 1) % list.length], S.tl.mode, true);
   }
-  const randomNow = () => loadPreset(generate(), S.tl.mode === 'CUT' ? 'CUT' : S.tl.mode);
+  // 7-band analysis: own dice (follow RANDOM) + lock (never randomized)
+  const rr = (a, b) => a + Math.random() * (b - a);
+  function rollAnalysis() { if (!S.anDice || S.anLock) return false;
+    S.bands.forEach((b, i) => { b.sens = +rr(0.3, 0.85).toFixed(2); b.smooth = +rr(0.1, 0.6).toFixed(2); b.thr = +rr(0, 0.2).toFixed(2); b.atk = Math.round(rr(1, 40));
+      b.rel = Math.round(i < 2 ? rr(150, 600) : rr(60, 400)); b.gain = +rr(-6, 6).toFixed(1); });
+    save(); ui.refresh(); return true; }
+  const randomNow = () => { rollAnalysis(); loadPreset(generate(), S.tl.mode === 'CUT' ? 'CUT' : S.tl.mode); };
   // ---- preset generator / mutation / A-B morph
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   function generate() {
@@ -483,7 +489,17 @@
     for (const q of Object.keys(RES)) ob.appendChild(B(q, S.out.q === q, () => { S.out.q = q; save(); ui.build(host, mode); }));
     for (const f of [30, 60]) ob.appendChild(B(f + ' FPS', S.out.fps === f, () => { S.out.fps = f; save(); ui.build(host, mode); }));
     // right: live analysis
-    const an = el('<div class="grp" style="flex:1"><div class="sec">AUDIO ANALYSIS · 7 BANDS · LIVE FROM THE OUTPUT</div><div class="dk" style="padding:3px"><svg class="bars" viewBox="0 0 434 90" width="100%" height="90"></svg></div><div class="feat" style="margin-top:4px"></div><div class="bk" style="display:flex;align-items:flex-end;gap:2px;margin-top:5px"></div></div>'); r1.appendChild(an);
+    const an = el('<div class="grp" style="flex:1"><div class="sec" style="display:flex;align-items:center;gap:6px"><span style="flex:1">AUDIO ANALYSIS · 7 BANDS · LIVE FROM THE OUTPUT</span></div><div class="dk" style="padding:3px"><svg class="bars" viewBox="0 0 434 90" width="100%" height="90"></svg></div><div class="feat" style="margin-top:4px"></div><div class="bk" style="display:flex;align-items:flex-end;gap:2px;margin-top:5px"></div></div>'); r1.appendChild(an);
+    { const hd = an.querySelector('.sec'), lk = !!S.anLock, dn = !!S.anDice, lc = lk ? '#FFB43A' : '#7A7464', dc = lk ? '#4A453A' : dn ? '#F2B200' : '#6A6352';
+      const IB = 'background:#1C1B19;border:2px solid #000;border-radius:3px;width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;flex:none;min-height:0;';
+      const lb = document.createElement('button'); lb.setAttribute('style', IB + 'cursor:pointer' + (lk ? ';box-shadow:0 0 0 2px #FFB43A66 inset' : '')); lb.title = lb.ariaLabel = (lk ? 'Unlock' : 'Lock') + ' AUDIO ANALYSIS (locked = never randomized)'; lb.setAttribute('aria-pressed', lk);
+      lb.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="' + (lk ? 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V9' : 'M6.5 9 V6.5 a3.5 3.5 0 0 1 7 0 V5') + '" fill="none" stroke="' + lc + '" stroke-width="2.4" stroke-linecap="round"></path><rect x="3.5" y="9" width="13" height="9.5" rx="1.5" fill="' + lc + '"></rect><circle cx="10" cy="13.5" r="1.6" fill="#1C1B19"></circle></svg>';
+      lb.onclick = () => { S.anLock = !lk; save(); ui.build(host, mode); };
+      const db = document.createElement('button'); db.setAttribute('style', IB + (lk ? 'cursor:not-allowed;opacity:.55' : 'cursor:pointer') + (dn && !lk ? ';box-shadow:0 0 0 2px #F2B20077 inset,0 0 6px #F2B20088' : '')); db.setAttribute('aria-pressed', dn);
+      db.title = db.ariaLabel = lk ? 'AUDIO ANALYSIS is locked' : (dn ? 'Take AUDIO ANALYSIS out of RANDOM' : 'Include AUDIO ANALYSIS in RANDOM (RANDOM ALL and the VISUAL RANDOM)');
+      db.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3.5" fill="' + dc + '"></rect><circle cx="6.2" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="6.2" r="1.6" fill="#1C1B19"></circle><circle cx="10" cy="10" r="1.6" fill="#1C1B19"></circle><circle cx="6.2" cy="13.8" r="1.6" fill="#1C1B19"></circle><circle cx="13.8" cy="13.8" r="1.6" fill="#1C1B19"></circle></svg>';
+      db.onclick = () => { if (!lk) { S.anDice = !dn; save(); ui.build(host, mode); } };
+      hd.appendChild(lb); hd.appendChild(db); }
     const feat = an.querySelector('.feat'); ui.featEls = {}; for (const f of ['RMS', 'PEAK', 'BEAT', 'BPM', 'ONSET', 'CENTROID', 'FLUX', 'WIDTH', 'PHASE', 'LOUD', 'ZCR', 'LFO']) { const d = el('<div>' + f + ' <b>0</b></div>'); feat.appendChild(d); ui.featEls[f] = d.querySelector('b'); }
     an.querySelector('svg.bars').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); S.band = clamp(Math.floor((e.clientX - r.left) / r.width * 7), 0, 6); save(); ui.build(host, mode); });
     const bk = an.querySelector('.bk'); bk.appendChild(el('<span class="lbl" style="width:52px;align-self:center">BAND<br>' + BANDS[S.band] + '</span>'));
@@ -626,6 +642,6 @@
     c.layers.forEach((l, i) => { const k = used.indexOf(l.eng); if (k >= 0) ln(E[k], Ly[i], '#36C5F0', l.on ? 0.8 : 0.15); });
     g.innerHTML = links + s;
   };
-  window.TofalosVisual = { S, A, ui, generate, mutate, randomNow, compileEq, factory: FACTORY };
+  window.TofalosVisual = { S, A, ui, generate, mutate, randomNow, rollAnalysis, compileEq, factory: FACTORY };
   requestAnimationFrame(tick);
 })();
