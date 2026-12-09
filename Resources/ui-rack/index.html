@@ -15,9 +15,9 @@ html,body{margin:0;background:#23221F;overflow-x:hidden;overflow-y:auto}
 [data-rk="GRAPHIC EQ"]:not([data-rv="graph"]) > div:nth-child(2) > div:has(svg){zoom:1.3}
 [data-rk="FX X/Y PADS"]:not([data-rv="graph"]) > div:nth-child(2) > div:first-child{max-width:none !important;flex-wrap:nowrap !important}
 [data-rk="ENVELOPES"]:not([data-rv="graph"]) svg[aria-label="Envelope curve"]{width:760px;height:228px}
-[data-rv="graph"]:not([data-rk="VISUAL"]):not([data-rk="INSTRUMENT"]) > div:first-child{row-gap:3px !important}
-[data-rv="graph"]:not([data-rk="VISUAL"]):not([data-rk="INSTRUMENT"]) > div:first-child::after{content:"";flex-basis:100%;order:5;height:0}
-[data-rv="graph"]:not([data-rk="VISUAL"]):not([data-rk="INSTRUMENT"]) > div:first-child > div:last-child{order:9;margin-top:0}
+[data-rv="graph"] > div:first-child{row-gap:3px !important}
+[data-rv="graph"] > div:first-child::after{content:"";flex-basis:100%;order:5;height:0}
+[data-rv="graph"] > div:first-child > div:last-child{order:9;margin-top:0}
 
 </style>
 </head>
@@ -1598,12 +1598,15 @@ class Component extends DCLogic {
       const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || (moved ? 'compact' : 'graph'), sw = { ...viewSw(m, v), rv: v };
       // keep the window's own BASIC / FULL view in step with the rack view (one flip, after this render)
       if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) queueMicrotask(() => m.viewFlip());
+      // GRAPH: INSTRUMENT and VISUAL look like every other device (name + switch left, display in the centre column)
+      const GR = PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; min-height: 62px';
+      if ((t === 'INSTRUMENT' || t === 'VISUAL') && v === 'graph') return { ...m, ...SPECIAL, ...sw, hasLock: false, hasG: false, sub: '', [t === 'VISUAL' ? 'isVis' : 'isIns']: true, [t === 'VISUAL' ? 'visMode' : 'insMode']: v, rk: t, blocks: [], body: 'display: contents', style: GR };
       if (t === 'INSTRUMENT') return { ...m, ...SPECIAL, ...sw, isIns: true, insMode: v, rk: t, blocks: [], body: 'display: block', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
       if (t === 'VISUAL') return { ...m, ...SPECIAL, ...sw, isVis: true, visMode: v, rk: t, blocks: [], body: 'display: block', style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
       if (v === 'graph') return { ...m, ...SPECIAL, ...sw, hasG: false, hasLock: false, rk: t, sub: '', blocks: [disp(dispFor(t, m, big(t)), 50)], body: 'display: contents',
         style: PANELR + 'padding: 3px 10px; display: grid; grid-template-columns: minmax(0, 1fr) ' + DW + 'px minmax(0, 1fr); align-items: center; column-gap: 14px; height: 62px' };
       // COMPACT / FULL: the window exactly as designed (its BASIC or FULL view), centred on the faceplate
-      return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, ...this.rackShape(m, X), style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
+      return { ...m, ...sw, hasView: false, rk: t, sub: moved ? FROM[t] : m.sub, ...this.rackScreenTop(m, this.rackShape(m, X)), style: PANELR + 'padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px' };
     };
     const inRack = ORDER.filter((t) => byT[t] && t !== 'LEVELS' && (monOpen ? t !== 'SCOPE' : true));
     const devList = inRack.map((t) => device(byT[t]));
@@ -1702,6 +1705,18 @@ class Component extends DCLogic {
     // long dial rows (FULL views) become a grid of 6 so they fit the rack width
     if (SPREAD.includes(t)) return { blocks: split(m.blocks || []).map((b) => (!b.hasScreen && (b.ctls || []).length > 8 ? { ...b, grid: 'display: grid; grid-template-columns: repeat(6, auto); gap: 8px 10px; align-items: end' } : b)), body: ROWB };
     return { body: (m.body || '') + '; justify-content: center; align-self: center' };
+  }
+  // Geo: in COMPACT / FULL every wave display has the same size (480 x 60) and sits centred on top of its faceplate;
+  // the controls follow underneath, centred
+  rackScreenTop(m, r) {
+    const bs = r.blocks || m.blocks || []; if (!bs.some((b) => b && b.hasScreen)) return r;
+    const out = [];
+    for (const b of bs) {
+      if (!b || !b.hasScreen) { out.push(b); continue; }
+      out.push({ ...b, ctls: [], grid: 'display: none', hasTitle: false, hasSel: false, style: 'display: flex; flex-direction: column; order: -1; flex: 0 0 100%; box-sizing: border-box; padding: 0 calc(50% - 240px)' });
+      if ((b.ctls || []).length || b.hasSel) out.push({ ...b, hasScreen: false, style: (b.style || '').replace(/(^|; )(width|flex|order|padding)\s*:[^;]*/g, '') + '; flex: none' });
+    }
+    return { ...r, blocks: out, body: 'display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 26px; align-items: flex-start; justify-content: center; align-self: stretch' };
   }
   // one device's view; FULL / COMPACT also switch the window's own BASIC / FULL view. KEEP MANY OPEN off: the others go to GRAPH
   setRackView(m, v) {
