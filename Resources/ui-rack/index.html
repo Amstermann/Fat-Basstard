@@ -2131,6 +2131,20 @@ class Component extends DCLogic {
   if (J) J.backend.addEventListener('__juce__complete', ({ promiseId, result }) => { const r = waiting.get(promiseId); if (r) { waiting.delete(promiseId); r(result); } });
   const call = (name, ...params) => new Promise((res) => { if (!J) return res(null); const id = nextId++; waiting.set(id, res); J.backend.emitEvent('__juce__invoke', { name, params, resultId: id }); });
 
+  window.__tfCall = call;
+  // VISUAL output window (rack, opened by double-clicking the video): only the video, no plugin page
+  if (/out\.html/.test(location.pathname)) {
+    const comp = { state: {}, visAudio: null, visAudioT: 0 }; window.__dc = comp; window.__tfOut = true;
+    if (J) J.backend.addEventListener('audio', (a) => { comp.visAudio = a; comp.visAudioT = performance.now(); });
+    const go = () => { const r = document.getElementById('dc-root'); if (r) r.style.display = 'none';
+      document.documentElement.style.background = document.body.style.background = '#000'; document.body.style.overflow = 'hidden';
+      const h = document.createElement('tf-vis'); h.setAttribute('data-mode', 'out'); document.body.appendChild(h);
+      document.addEventListener('dblclick', () => call('visOut', 'full'));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') call('visOut', 'window'); });
+      call('ready'); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+    return;
+  }
   const BW0 = 1950;
   // design ids that exist in the plugin today (the rest of the design's controls are not wired to sound yet)
   const PLUGIN = ['wave', 'unison', 'detune', 'width', 'pw', 'sync', 'drift', 'fold', 'obLevel', 'obWave', 'obOct', 'obSemi', 'obFine', 'obFm', 'ring', 'subOsc', 'subOscOct', 'noise',
@@ -2370,7 +2384,10 @@ class Component extends DCLogic {
     const o = { ...d, ...s, tl: { ...d.tl, ...(s.tl || {}) }, cam: { ...d.cam, ...(s.cam || {}) }, pad: { ...d.pad, ...(s.pad || {}) }, rh: { ...d.rh, ...(s.rh || {}) } };
     if (typeof o.tl.every === 'number') o.tl.every = { 4: '1 BAR', 8: '2 BARS', 16: '4 BARS', 32: '8 BARS', 64: '16 BARS' }[o.tl.every] || '4 BARS';
     if (o.tl.mode === 'CROSSFADE') o.tl.mode = 'FADE'; return o; })();
-  let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }, 300); };
+  // VISUAL output window (out.html, opened by double-clicking the display): shows the video only and follows the
+  // plugin's settings through the shared storage; it never writes them and never changes the look by itself
+  const OUT = !!window.__tfOut;
+  let saveT = 0; const save = () => { if (OUT) return; clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }, 300); };
 
   // ---- analysis: native frame (13 values) -> shaped sources 0..1
   const A = { band: new Array(7).fill(0), raw: new Array(7).fill(0), rms: 0, peak: 0, beat: 0, onset: 0, bpm: 0, centroid: 0, flux: 0, width: 0, phase: 1, loud: 0, zcr: 0, lfo: 0, rnd: 0, live: false, demo: false };
@@ -2805,7 +2822,7 @@ class Component extends DCLogic {
     else if (mode === 'MORPH') tr = { mode, from: clone(S.cur), t0: now, fin: Math.max(0.05, fin) };
     else { tr = { mode, from: S.cur, sc: scA, t0: now, fin, fout, seed: Math.random() * 1000 }; scA = getScene(); }
     S.cur = clone(p); if (!tr || !tr.sc) scA.ms = []; modState = scA.ms;
-    if (auto) ui.dirty = true; else { save(); ui.refresh && ui.refresh(); }
+    if (auto) { ui.dirty = true; save(); } else { save(); ui.refresh && ui.refresh(); }
   }
   // engine / object switch on a layer: the changed look fades in over CROSSFADE TIME (MORPH can't glide shapes, so it fades)
   function swapLook(i, eng, obj, host, mode) { const p = clone(S.cur); p.layers[i].eng = eng; p.layers[i].obj = obj; p.name = S.cur.name;
@@ -2861,7 +2878,7 @@ class Component extends DCLogic {
     if (T && T.rate >= 0) { const { n } = rhPhase(bp, T.rate); rhEnv.TR = Math.exp(-rhPhase(bp, T.rate).ph * 5);
       if (rhLast === null || n < rhLast) rhLast = n;
       else if (n !== rhLast) { rhLast = n; const bpm = (A.host && A.host.bpm > 0 ? A.host.bpm : A.bpm) || 120, stepSec = rhLen(T.rate) * 60 / bpm;
-        loadPreset(nextLook(), T.kind, true, clamp(Math.max(S.tl.fin, 0.08), 0.08, stepSec * 0.9)); } }
+        if (!OUT) loadPreset(nextLook(), T.kind, true, clamp(Math.max(S.tl.fin, 0.08), 0.08, stepSec * 0.9)); } }
     else { rhLast = null; rhEnv.TR = 0; }
     return R; }
   function rollRhythm(force) { if (S.rh.lock || !(S.rh.dice || force)) return false;
@@ -2914,7 +2931,7 @@ class Component extends DCLogic {
     analyse(t, dt, comp);
     if (ui.dirty && !ui.dragging && now - lastRefresh > 1500) { ui.dirty = false; lastRefresh = now; save(); ui.refresh(); }
     if (!off && playing) {
-      size(); autoStep(t);
+      size(); if (!OUT) autoStep(t);
       const tn = performance.now() / 1000, cur = S.cur, list = [];
       let layersList = cur.layers.map((l) => [l, l.op]), base = cur.base;
       if (AB.a && AB.b && AB.k > 0) { base = numBlend(AB.a.base, AB.b.base, AB.k); layersList = AB.a.layers.map((l) => [l, l.op * (1 - AB.k)]).concat(AB.b.layers.map((l) => [l, l.op * AB.k])); }
@@ -3055,6 +3072,9 @@ class Component extends DCLogic {
   ui.build = function (host, mode) {
     host.__mode = mode; const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     root.innerHTML = '<style>' + CSS + '</style>'; const box = el('<div class="col"></div>'); root.appendChild(box); ui.mode = mode; ui.box = box;
+    // double-click on the video = open it in its own window (there: double-click = full screen)
+    if (!root.__dbl) { root.__dbl = true; root.addEventListener('dblclick', (e) => { const t = e.target; if (mode !== 'out' && t && t.closest && t.closest('.scrw') && window.__tfCall) window.__tfCall('visOut', 'open'); }); }
+    if (mode === 'out') { box.appendChild(el('<div class="scrw" style="position:fixed;inset:0;border:0;border-radius:0"><canvas class="scr"></canvas></div>')); return; }
     // GRAPH = only the video output, in the rack's display column (the routing graph is the ROUTING tab in FULL)
     if (mode === 'graph') { box.appendChild(el('<div class="scrw" style="width:300px;height:169px;align-self:center"><canvas class="scr"></canvas></div>')); return; }
     const scrH = mode === 'compact' ? 300 : 310;
@@ -3216,6 +3236,9 @@ class Component extends DCLogic {
       ab.appendChild(el('<span class="note">Set A and B to two looks, then turn A ↔ B to blend them.</span>')); },
   };
   ui.refresh = () => { const host = document.querySelector('tf-vis'); if (host && host.__mode === 'full') ui.build(host, 'full'); };
+  if (OUT) { let seen = ''; setInterval(() => { let raw = ''; try { raw = localStorage.getItem(KEY) || ''; } catch (e) { return; } if (!raw || raw === seen) return; seen = raw;
+    let n = null; try { n = JSON.parse(raw); } catch (e) { return; } if (!n) return;
+    const cur = n.cur; delete n.cur; Object.assign(S, n); if (cur && JSON.stringify(cur) !== JSON.stringify(S.cur)) loadPreset(cur, S.tl.mode, true); }, 250); }
   ui.fs = (on) => {
     if (on && !fsEl) { fsEl = el('<div style="position:fixed;inset:0;z-index:99999;background:#000;cursor:pointer"><canvas style="width:100%;height:100%;display:block"></canvas><span style="position:absolute;right:14px;top:10px;color:#FFB43A;font:800 13px \'Barlow Condensed\',sans-serif;letter-spacing:.1em;opacity:.7">VISUAL · R = RANDOM · ESC / CLICK TO RETURN</span></div>');
       fsEl.onclick = () => ui.fs(false); document.body.appendChild(fsEl); try { fsEl.requestFullscreen && fsEl.requestFullscreen().catch(() => {}); } catch (e) { /* not allowed here: the overlay still fills the window */ } }

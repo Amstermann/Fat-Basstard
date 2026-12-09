@@ -38,7 +38,7 @@ void restoreWebViewArgs() {}
 #endif
 std::optional<juce::WebBrowserComponent::Resource> uiResource(const juce::String& url) {
     const auto path = url.fromFirstOccurrenceOf("/", false, false);
-    if (path.isEmpty() || path == "index.html") {
+    if (path.isEmpty() || path == "index.html" || path.startsWith("out.html")) {   // out.html = VISUAL output window
         const auto* p = reinterpret_cast<const std::byte*>(TofalosUI::index_html);
         return juce::WebBrowserComponent::Resource { std::vector<std::byte>(p, p + TofalosUI::index_htmlSize), "text/html" };
     }
@@ -91,6 +91,16 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
             if (!args.isEmpty() && args[0].isArray()) { juce::StringArray k; for (const auto& v : *args[0].getArray()) k.add(v.toString()); proc.setFxOrder(k); }
             done({});
         })
+        .withNativeFunction("visOut", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            // open (or bring to front) the VISUAL output window
+            const auto what = args.isEmpty() ? juce::String("open") : args[0].toString();
+            if (what == "close") visOut.reset();
+            else {
+                if (visOut == nullptr) visOut = std::make_unique<VisualOutWindow>([sp = juce::Component::SafePointer<TofalosWebEditor>(this)] { if (sp != nullptr) sp->visOut.reset(); });
+                visOut->toFront(true);
+            }
+            done({});
+        })
         .withNativeFunction("note", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
             if (args.size() >= 3) {
                 const int key = juce::jlimit(0, 127, (int)args[1]);
@@ -117,7 +127,49 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
     startTimerHz(30);
 }
 
-TofalosWebEditor::~TofalosWebEditor() { stopTimer(); if (argsHeld) { argsHeld = false; restoreWebViewArgs(); } }
+TofalosWebEditor::~TofalosWebEditor() { stopTimer(); visOut.reset(); if (argsHeld) { argsHeld = false; restoreWebViewArgs(); } }
+
+VisualOutWindow::VisualOutWindow(std::function<void()> onClose)
+    : juce::DocumentWindow("Fat Basstard Rack · VISUAL", juce::Colours::black, juce::DocumentWindow::allButtons), closeFn(std::move(onClose)) {
+    using Opt = juce::WebBrowserComponent::Options;
+    auto options = Opt {}
+        .withBackend(Opt::Backend::webview2)
+        .withWinWebView2Options(Opt::WinWebView2 {}   // same folder as the plugin page: same stored VISUAL settings
+            .withUserDataFolder(juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("TofalosWebView"))
+            .withStatusBarDisabled())
+        .withNativeIntegrationEnabled()
+        .withResourceProvider([](const juce::String& url) { return uiResource(url); })
+        .withNativeFunction("ready", [this](const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            if (argsHeld) { argsHeld = false; restoreWebViewArgs(); }
+            done({});
+        })
+        .withNativeFunction("visOut", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            const auto what = args.isEmpty() ? juce::String("full") : args[0].toString();
+            if (what == "full") setFull(!full); else if (what == "window") setFull(false);
+            done({});
+        });
+    setWebViewArgs(); argsHeld = true;   // the same browser switches as the plugin page (WebView2 needs them equal)
+    web = std::make_unique<juce::WebBrowserComponent>(options);
+    setUsingNativeTitleBar(true);
+    setContentNonOwned(web.get(), false);
+    setResizable(true, false);
+    centreWithSize(960, 540);
+    setVisible(true);
+    web->goToURL(juce::WebBrowserComponent::getResourceProviderRoot() + "out.html");
+}
+
+VisualOutWindow::~VisualOutWindow() {
+    if (full) juce::Desktop::getInstance().setKioskModeComponent(nullptr, false);
+    clearContentComponent(); web.reset();
+    if (argsHeld) { argsHeld = false; restoreWebViewArgs(); }
+}
+
+// full screen = kiosk mode on the monitor the window is on; off = back to the window
+void VisualOutWindow::setFull(bool on) {
+    if (on == full) return;
+    full = on;
+    juce::Desktop::getInstance().setKioskModeComponent(on ? this : nullptr, false);
+}
 
 // usable screen area (without the taskbar) of the display the plugin is on, less room for the host's title bar
 juce::Rectangle<int> TofalosWebEditor::workArea() const {
@@ -204,4 +256,5 @@ void TofalosWebEditor::timerCallback() {
     for (const auto& x : proc.analyser.out) a.add(x.load(std::memory_order_relaxed));
     a.add(proc.hostBpm.load()); a.add(proc.hostPpq.load()); a.add(proc.hostPlaying.load() ? 1 : 0);   // 13 tempo, 14 beat position, 15 playing
     web->emitEventIfBrowserIsVisible("audio", juce::var(a));
+    if (visOut && visOut->web) visOut->web->emitEventIfBrowserIsVisible("audio", juce::var(a));
 }

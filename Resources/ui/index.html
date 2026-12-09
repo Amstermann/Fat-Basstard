@@ -1804,6 +1804,20 @@ class Component extends DCLogic {
   if (J) J.backend.addEventListener('__juce__complete', ({ promiseId, result }) => { const r = waiting.get(promiseId); if (r) { waiting.delete(promiseId); r(result); } });
   const call = (name, ...params) => new Promise((res) => { if (!J) return res(null); const id = nextId++; waiting.set(id, res); J.backend.emitEvent('__juce__invoke', { name, params, resultId: id }); });
 
+  window.__tfCall = call;
+  // VISUAL output window (rack, opened by double-clicking the video): only the video, no plugin page
+  if (/out\.html/.test(location.pathname)) {
+    const comp = { state: {}, visAudio: null, visAudioT: 0 }; window.__dc = comp; window.__tfOut = true;
+    if (J) J.backend.addEventListener('audio', (a) => { comp.visAudio = a; comp.visAudioT = performance.now(); });
+    const go = () => { const r = document.getElementById('dc-root'); if (r) r.style.display = 'none';
+      document.documentElement.style.background = document.body.style.background = '#000'; document.body.style.overflow = 'hidden';
+      const h = document.createElement('tf-vis'); h.setAttribute('data-mode', 'out'); document.body.appendChild(h);
+      document.addEventListener('dblclick', () => call('visOut', 'full'));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') call('visOut', 'window'); });
+      call('ready'); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+    return;
+  }
   const BW = 3100;
   // design ids that exist in the plugin today (the rest of the design's controls are not wired to sound yet)
   const PLUGIN = ['wave', 'unison', 'detune', 'width', 'pw', 'sync', 'drift', 'fold', 'obLevel', 'obWave', 'obOct', 'obSemi', 'obFine', 'obFm', 'ring', 'subOsc', 'subOscOct', 'noise',
