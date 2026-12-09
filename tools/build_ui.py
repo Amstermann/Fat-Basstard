@@ -127,7 +127,7 @@ RACK_CSS = '''
 [data-rk="ARPEGGIATOR"]:not([data-rv="graph"]) > div:nth-child(2) > div[style*="background:"]{zoom:1.12;order:1}
 [data-rk="GRAPHIC EQ"]:not([data-rv="graph"]) > div:nth-child(2) > div:has(svg){zoom:1.3}
 [data-rk="FX X/Y PADS"]:not([data-rv="graph"]) > div:nth-child(2) > div:first-child{max-width:none !important;flex-wrap:nowrap !important}
-[data-rk="ENVELOPES"]:not([data-rv="graph"]) svg[aria-label="Envelope curve"]{width:760px;height:228px}
+[data-rk="ENVELOPES"]:not([data-rv="graph"]) svg[aria-label="Envelope curve"]{width:480px;height:144px;align-self:center}
 [data-rv="graph"] > div:first-child{row-gap:3px !important}
 [data-rv="graph"] > div:first-child::after{content:"";flex-basis:100%;order:5;height:0}
 [data-rv="graph"] > div:first-child > div:last-child{order:9;margin-top:0}

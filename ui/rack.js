@@ -134,7 +134,7 @@
     // DRIVE: type switches on the left, then the curve, then the dials
     if (t === 'DRIVE' && X.ctl) {
       const b = screenOf(m.blocks);
-      return { blocks: [blk([X.ctl(D('dtype'), 0, 2)]), scr(b, 'width: 300px; flex: none'), blk(b.ctls.slice(1))], body: ROWB };
+      return { blocks: [blk([X.ctl(D('dtype'), 0, 3)]), scr(b, 'width: 300px; flex: none'), blk(b.ctls.slice(1))], body: ROWB };
     }
     // LFO FULL: routing 2 x 4 buttons, the 8 dials 2 x 4
     if (t === 'LFO' && m.full && X.ctl) {
