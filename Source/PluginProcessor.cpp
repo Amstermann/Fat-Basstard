@@ -32,6 +32,18 @@ TofalosProcessor::TofalosProcessor()
       apvts(*this, nullptr, "TOFALOS", createLayout()) {
     for (const auto& d : paramTable()) raw.push_back(apvts.getRawParameterValue(d.id));
     for (int i = 0; i < tofalos::kFxCount; ++i) fxOrder[(size_t)i] = i;
+    // the UI's default step pattern
+    static const int P[16] = { 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1 }, A[16] = { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0 };
+    for (int i = 0; i < 16; ++i) { arpPat[(size_t)i] = P[i] != 0; arpAcc[(size_t)i] = A[i] != 0; }
+}
+
+void TofalosProcessor::setArpPattern(const juce::var& pat, const juce::var& acc) {
+    if (auto* a = pat.getArray()) for (int i = 0; i < 16 && i < a->size(); ++i) arpPat[(size_t)i] = (bool)(*a)[i];
+    if (auto* a = acc.getArray()) for (int i = 0; i < 16 && i < a->size(); ++i) arpAcc[(size_t)i] = (bool)(*a)[i];
+}
+
+juce::var TofalosProcessor::getArpPattern(bool accents) const {
+    juce::Array<juce::var> o; for (int i = 0; i < 16; ++i) o.add((accents ? arpAcc : arpPat)[(size_t)i].load() ? 1 : 0); return o;
 }
 
 void TofalosProcessor::setFxOrder(const juce::StringArray& keys) {
@@ -75,14 +87,36 @@ void TofalosProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     buffer.clear();
     float* L = buffer.getWritePointer(0);
     float* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : L;
+    const int N = buffer.getNumSamples();
+
+    // arpeggiator: held keys go to the arp, the arp plays the engine (one note at a time, on the host's beat)
+    auto& ap = engine.p.arp;
+    for (int i = 0; i < 16; ++i) { ap.pat[(size_t)i] = arpPat[(size_t)i].load(); ap.acc[(size_t)i] = arpAcc[(size_t)i].load(); }
+    const juce::MidiBuffer* play = &midi;
+    if (ap.on || arpWasOn) {
+        arpLive.clear();
+        for (const auto meta : midi) {
+            const auto m = meta.getMessage();
+            if (ap.on && m.isNoteOn()) arp.noteOn(m.getNoteNumber(), playing, ap);
+            else if (ap.on && m.isNoteOff()) arp.noteOff(m.getNoteNumber(), ap);
+            else { if (m.isAllNotesOff() || m.isAllSoundOff()) arp.clear(); if (!m.isNoteOnOrOff() || !arpWasOn) arpLive.addEvent(m, meta.samplePosition); }
+        }
+        if (!ap.on) { arp.clear(); arpLive.addEvent(juce::MidiMessage::allNotesOff(1), 0); }
+        arp.run(ap, ppq, playing, bpm / 60.0 / sRate, N, [&](int at, int note, float v, bool on) {
+            arpLive.addEvent(on ? juce::MidiMessage::noteOn(1, note, juce::jlimit(0.01f, 1.f, v)) : juce::MidiMessage::noteOff(1, note), at); });
+        play = &arpLive;
+    }
+    arpWasOn = ap.on;
+
     int pos = 0;
-    for (const auto meta : midi) {           // sample-accurate MIDI
-        const int at = juce::jlimit(0, buffer.getNumSamples(), meta.samplePosition);
+    for (const auto meta : *play) {           // sample-accurate MIDI
+        const int at = juce::jlimit(0, N, meta.samplePosition);
         if (at > pos) { engine.process(L + pos, R + pos, at - pos); pos = at; }
         handleMidi(meta.getMessage());
     }
-    if (pos < buffer.getNumSamples()) engine.process(L + pos, R + pos, buffer.getNumSamples() - pos);
-    fx.process(L, R, buffer.getNumSamples());   // effects rack, in the user's order
+    if (pos < N) engine.process(L + pos, R + pos, N - pos);
+    fx.process(L, R, N);   // effects rack, in the user's order
+    geq.process(engine.p.geq, L, R, N);   // graphic EQ
     analyser.process(L, R, buffer.getNumSamples());   // display only (VISUAL device)
 }
 
@@ -99,6 +133,8 @@ void TofalosProcessor::getStateInformation(juce::MemoryBlock& dest) {
     state.setProperty("layout", layoutIndex.load(), nullptr);
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("fxOrder", getFxOrder().joinIntoString(","), nullptr);
+    { juce::String a, c; for (int i = 0; i < 16; ++i) { a << (arpPat[(size_t)i].load() ? "1" : "0"); c << (arpAcc[(size_t)i].load() ? "1" : "0"); }
+      state.setProperty("arpPat", a, nullptr); state.setProperty("arpAcc", c, nullptr); }
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, dest);
 }
 
@@ -109,6 +145,9 @@ void TofalosProcessor::setStateInformation(const void* data, int size) {
             layoutIndex = juce::jlimit(0, 24, (int)state.getProperty("layout", 0));
             uiScale = juce::jlimit(0.2f, 1.5f, (float)(double)state.getProperty("uiScale", 0.5));
             setFxOrder(juce::StringArray::fromTokens(state.getProperty("fxOrder", "").toString(), ",", ""));
+            { const auto a = state.getProperty("arpPat", "").toString(), c = state.getProperty("arpAcc", "").toString();
+              if (a.length() == 16) for (int i = 0; i < 16; ++i) arpPat[(size_t)i] = a[i] == '1';
+              if (c.length() == 16) for (int i = 0; i < 16; ++i) arpAcc[(size_t)i] = c[i] == '1'; }
             apvts.replaceState(state);
         }
 }

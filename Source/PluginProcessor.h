@@ -8,7 +8,7 @@ class TofalosProcessor : public juce::AudioProcessor {
 public:
     TofalosProcessor();
 
-    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); fx.prepare((float)sampleRate); previewMidi.reset(sampleRate); analyser.prepare(sampleRate); }
+    void prepareToPlay(double sampleRate, int) override { engine.prepare(sampleRate); fx.prepare((float)sampleRate); geq.prepare((float)sampleRate); arp.clear(); arpLive.clear(); sRate = sampleRate; previewMidi.reset(sampleRate); analyser.prepare(sampleRate); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
@@ -42,6 +42,9 @@ public:
     // Effects chain order, as the UI's short keys (cr, ps, ... ott); saved with the session.
     void setFxOrder(const juce::StringArray& keys);
     juce::StringArray getFxOrder() const;
+    // Arpeggiator pattern (16 steps on/off + accents) from the UI's step grid; saved with the session.
+    void setArpPattern(const juce::var& pat, const juce::var& acc);
+    juce::var getArpPattern(bool accents) const;
     // Output analysis for the rack's VISUAL device (read by the editor timer).
     tofalos::AudioAnalyser analyser;
     // host tempo / beat position / transport for the VISUAL device's tempo-synced changes
@@ -52,6 +55,11 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     tofalos::Engine engine;
     tofalos::FxRack fx;
+    tofalos::GraphicEq geq;
+    tofalos::Arp arp;
+    juce::MidiBuffer arpLive;
+    double sRate = 48000.0; bool arpWasOn = false;
+    std::array<std::atomic<bool>, 16> arpPat, arpAcc;
     std::array<std::atomic<int>, tofalos::kFxCount> fxOrder;   // unit per chain slot
     std::vector<std::atomic<float>*> raw;   // same order as paramTable()
     void handleMidi(const juce::MidiMessage&);

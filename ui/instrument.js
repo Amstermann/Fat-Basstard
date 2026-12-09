@@ -198,8 +198,8 @@
     for (const id in P) { if (id === 'amp' || id === 'filt' || typeof P[id] === 'object' || id === 'name' || id === 'cat' || id === 'sub') continue; const n = norm(id, P[id]); if (n !== undefined) v[id] = n; }
     for (const id of ['master', 'ceiling', 'trim', 'limiter']) v[id] = c.state.v[id];   // never touch output safety
     const A = P.amp, F = P.filt;
-    const amp = { ...c.state.amp, dl: eP('dl', A.dl || 0), at: eP('at', clamp(A.at, 0, 2000)), ho: eP('ho', 0), de: eP('de', clamp(A.de, 1, 4000)), su: clamp(A.su, 0, 1), re: eP('re', clamp(A.re, 1, 30000)), ac: A.ac, dc: A.dc, rc: A.rc, vel: clamp(A.vel, 0, 1), legato: A.legato != null ? A.legato : c.state.amp.legato };
-    const filt = { ...c.state.filt, at: eP('at', clamp(F.at, 0, 2000)), de: eP('de', clamp(F.de, 1, 4000)), su: clamp(F.su, 0, 1), re: eP('re', clamp(F.re, 1, 30000)) };
+    const amp = { ...c.state.amp, dl: eP('dl', A.dl || 0), at: eP('at', clamp(A.at, 0, 2000)), ho: eP('ho', 0), de: eP('de', clamp(A.de, 1, 4000)), su: clamp(A.su, 0, 1), re: eP('re', clamp(A.re, 1, 25000)), ac: A.ac, dc: A.dc, rc: A.rc, vel: clamp(A.vel, 0, 1), legato: A.legato != null ? A.legato : c.state.amp.legato };
+    const filt = { ...c.state.filt, at: eP('at', clamp(F.at, 0, 2000)), de: eP('de', clamp(F.de, 1, 4000)), su: clamp(F.su, 0, 1), re: eP('re', clamp(F.re, 1, 25000)) };
     const up = { v, amp, filt, toast: 'INSTRUMENT · ' + P.name };
     if (P.arpOn) { up.arpPat = c.state.arpPat.map(() => (R() < 0.75 ? 1 : 0)); up.arpAcc = c.state.arpAcc.map(() => (R() < 0.25 ? 1 : 0)); }
     if (P.fx === undefined && c.state.winOff && c.state.winOff.EFFECTS && FX.some((k) => P[k + 'On'])) up.winOff = { ...c.state.winOff, EFFECTS: false };

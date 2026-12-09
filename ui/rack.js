@@ -50,7 +50,7 @@
   }
   rackWidths() { return { mon: 380, dev: 860, io: 270 }; }
   rackUnits(units, X) {
-    const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon !== false, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
+    const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon === true, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
     const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
     const byT = Object.fromEntries(all.map((m) => [m.title, m]));
@@ -86,6 +86,7 @@
       if (t === 'EFFECTS' || t === 'GRAPHIC EQ') return hled(lv.fx);
       if (t === 'SCOPE') return scope();
       if (t === 'FX X/Y PADS') return xy();
+      if (t === 'A / B MIX') return wave(wOff[t] ? '0,30 240,30' : m.mixW || '');   // the live A + B mix, as in COMPACT
       return wave(scr(m));
     };
     // ---- controls for a faceplate: knobs / switches / faders of the window, split left and right of the display
@@ -143,7 +144,7 @@
     const devList = inRack.map((t) => device(byT[t]));
     const rail = 'box-sizing: border-box; border-left: 16px solid #8A8578; border-right: 16px solid #8A8578; background: #151412; padding: 6px 4px; gap: 4px; ';
     const dark = 'box-sizing: border-box; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 8px; gap: 10px; ';
-    const mods = [], devOn = true, ioOn = st.rackIO !== false;
+    const mods = [], devOn = true, ioOn = st.rackIO === true;
     // arrows in the main rack's top corners close / open the side panels; the window gets narrower
     if (monOpen) mods.push({ isStack: true, mods: this.monitorPanel(X, disp, scope, leds, keys, steps, lv, show), sf: '0 0 ' + RW.mon + 'px; ' + dark }, { isGap: true });
     else if (false) mods.push({ isStack: true, sf: '0 0 46px; ' + dark + 'padding: 4px', mods: [{ isMod: true, rk: 'MONCLOSED', num: '▸', title: 'MONITOR · CLOSED', sub: '', blocks: [], body: 'display: none', hasLock: false, hasG: false, hasView: false, hasExp: false, hasFold: false,
@@ -333,11 +334,11 @@
     todo.forEach((body, i) => { if (zs[i] < 1) body.style.zoom = zs[i]; });
   }
   rackBar() {
-    const RW = this.rackWidths(), st = this.state, mon = st.rackMon !== false, many = st.rackMany !== false, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true }, ioF = !!st.ioFull;
+    const RW = this.rackWidths(), st = this.state, mon = st.rackMon === true, many = st.rackMany !== false, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true }, ioF = !!st.ioFull;
     const titles = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'DRIVE', 'FILTER', 'ENVELOPES', 'ARPEGGIATOR', 'LFO', 'PITCH · GLIDE', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'OUTPUT', 'SCOPE', 'KEY · SCALE'];
     const B = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#C9C2AE') + '; border: 2px solid #000; border-radius: 3px; height: 28px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: .1em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
     const tg = (k) => ({ lbl: { scope: 'SCOPE', keys: 'KEYS', leds: 'LEDS', seq: 'SEQ' }[k], on: !!show[k], style: B(!!show[k]), pick: () => this.setState({ rackShow: { ...show, [k]: !show[k] } }) });
-    const ioOn = st.rackIO !== false, n = 1 + (mon ? 1 : 0) + (ioOn ? 1 : 0);
+    const ioOn = st.rackIO === true, n = 1 + (mon ? 1 : 0) + (ioOn ? 1 : 0);
     const base = 40 + RW.mon + RW.dev + RW.io + 2 * 14;   // window width stays the same; closing a panel widens the rack (Geo)
     const rackW = base;   // dragging the window edge zooms the whole rack (bridge hostSize)
     window.__tfBase = base; window.__tfBW = rackW;

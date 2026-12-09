@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include "TofalosFx.h"
+#include "TofalosExtras.h"
 
 namespace tofalos {
 
@@ -25,6 +26,8 @@ enum class GlideCurve { Exp, Lin };
 
 struct Params {
     FxParams fx;   // effects rack, applied after the engine by the processor
+    GeqParams geq; ArpParams arp;   // graphic EQ (after the effects) and arpeggiator (before the engine), run by the processor
+    NoiseParams noise;              // noise colour / filters / own decay
     // sub layer
     float subLevel = 0.85f; int subOct = 0;
     // mid oscillators
@@ -260,6 +263,7 @@ public:
         glideFrom = curSemi; glideT = 0.f; played = true;
         vel = velocity;
         for (auto& d : driftC) d = rng.next() * p.drift * 15.f;
+        noiseGen.trigger(!leg, p.noise);
         if (!(leg && p.legato)) {
             const float vf = 1.f - p.velSens * (1.f - velocity);
             ampEnv.trigger(p.retrigger, vf); filtEnv.trigger(p.retrigger, vf);
@@ -318,8 +322,10 @@ public:
             // extra sources, mono
             const float subSq = subOsc.process(Wave::Square, f * std::exp2((float)p.subOscOct), sr, 0.5f, 1.f);
             float extra = b * p.oscBLevel * 0.5f + monoA * b * p.ringLevel * 0.8f + subSq * p.subOscLevel * 0.5f
-                        + (p.noiseOn ? rng.next() * p.noiseLevel * 0.35f : 0.f);
-            float xs[2] = { mL + extra, mR + extra };
+                        ;
+            float nL = 0.f, nR = 0.f;
+            if (p.noiseOn && p.noiseLevel > 0.f) { noiseGen.process(p.noise, sr, f, nL, nR); nL *= p.noiseLevel * 0.5f; nR *= p.noiseLevel * 0.5f; }
+            float xs[2] = { mL + extra + nL, mR + extra + nR };
 
             // envelopes and modulation
             const float aEnvRaw = ampEnv.process(sr, p.aDelay, p.aAttack, p.aHold, p.aDecay, p.aSustain, p.aRelease,
@@ -364,7 +370,7 @@ public:
 
 private:
     float sr = 48000.f, tempo = 120.f, bend = 0, modWheel = 0, vel = 1;
-    std::array<Osc, 7> uni; Osc oscB, subOsc; Ladder ladder[2]; SvfHp hp[2]; Env ampEnv, filtEnv; Lfo lfo; Rng rng;
+    std::array<Osc, 7> uni; Osc oscB, subOsc; Ladder ladder[2]; SvfHp hp[2]; Env ampEnv, filtEnv; Lfo lfo; Rng rng; NoiseGen noiseGen;
     float driftC[7] = {0};
     float curSemi = 36, targetSemi = 36, glideFrom = 36, glideT = 1, pitchEnv = 0, vibPhase = 0, subPhase = 0, lfoFade = 1;
     bool played = false;

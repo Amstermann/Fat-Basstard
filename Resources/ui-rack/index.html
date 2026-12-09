@@ -1147,7 +1147,7 @@ const DEFS = [
   ['scFreeze', 'Freeze', 'scope', 'b', 0, 1, 0], ['scSync', 'Trig sync', 'scope', 'b', 0, 1, 1], ['scHarm', 'Harmonics', 'scope', 'b', 0, 1, 1], ['scVec', 'Vector', 'scope', 'b', 0, 1, 1],
   ['scTime', 'Time', 'scope', 'f', 1, 8, 2, -1, ' cyc'], ['scGain', 'Gain', 'scope', 'f', 0.25, 4, 1, 1, 'x'], ['scGlow', 'Persist', 'scope', 'f', 0, 100, 50, -1, ' %'], ['scInt', 'Intensity', 'scope', 'f', 20, 100, 90, -1, ' %'],
 ];
-const ENV_R = { dl: [0, 1000, 150], at: [0, 2000, 150], ho: [0, 1000, 150], de: [1, 4000, 400], re: [1, 30000, 600], vel: [0, 100, -1] };
+const ENV_R = { dl: [0, 1000, 150], at: [0, 2000, 150], ho: [0, 1000, 150], de: [1, 4000, 400], re: [1, 25000, 600], vel: [0, 100, -1] };
 function skewP(mn, mx, c, v) { const f = (v - mn) / (mx - mn); if (c < 0 || f <= 0) return f; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return Math.exp(k * Math.log(f)); }
 function skewV(mn, mx, c, p) { if (c < 0 || p <= 0) return mn + (mx - mn) * p; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return mn + (mx - mn) * Math.exp(Math.log(p) / k); }
 const eV = (k, p) => skewV(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], p), eP = (k, v) => skewP(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], v);
@@ -1254,7 +1254,7 @@ const BANKS = ['My Sounds', 'Custom Collection', 'Imported'];
 const LIB_KEY = 'tofalos.presets.v1';
 const RSEC = { 'OSC A': ['osc'], 'A / B MIX': ['mix'], 'OSC B': ['oscb'], NOISE: ['noise'], SUB: ['sub'], 'PITCH · GLIDE': ['pitch'], DRIVE: ['drive'], FILTER: ['filter'], ARPEGGIATOR: ['arp'], LFO: ['lfo'], EFFECTS: ['fx'], 'GRAPHIC EQ': ['geq'], OUTPUT: ['out', 'out2'], LEVELS: ['meter'], SCOPE: ['scope'], 'KEY · SCALE': ['keys'] };
 // never randomized: output safety (master, ceiling, trim, limiter) and the unused 3-band EQ
-const RSKIP = new Set(['master', 'ceiling', 'trim', 'limiter', 'eqLow', 'eqMid', 'eqHigh']);
+const RSKIP = new Set(['master', 'ceiling', 'trim', 'limiter', 'eqLow', 'eqMid', 'eqHigh', 'arpOn', 'geqOn']);   // ARP and GRAPHIC EQ stay on (Geo)
 const HIST = ['v', 'amp', 'filt', 'arpPat', 'arpAcc', 'fxOrder', 'xy', 'preset'];
 function presetV(set) {
   const v = {};
@@ -1592,7 +1592,7 @@ class Component extends DCLogic {
   }
   rackWidths() { return { mon: 380, dev: 860, io: 270 }; }
   rackUnits(units, X) {
-    const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon !== false, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
+    const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon === true, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
     const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
     const byT = Object.fromEntries(all.map((m) => [m.title, m]));
@@ -1628,6 +1628,7 @@ class Component extends DCLogic {
       if (t === 'EFFECTS' || t === 'GRAPHIC EQ') return hled(lv.fx);
       if (t === 'SCOPE') return scope();
       if (t === 'FX X/Y PADS') return xy();
+      if (t === 'A / B MIX') return wave(wOff[t] ? '0,30 240,30' : m.mixW || '');   // the live A + B mix, as in COMPACT
       return wave(scr(m));
     };
     // ---- controls for a faceplate: knobs / switches / faders of the window, split left and right of the display
@@ -1685,7 +1686,7 @@ class Component extends DCLogic {
     const devList = inRack.map((t) => device(byT[t]));
     const rail = 'box-sizing: border-box; border-left: 16px solid #8A8578; border-right: 16px solid #8A8578; background: #151412; padding: 6px 4px; gap: 4px; ';
     const dark = 'box-sizing: border-box; background: #1C1B19; border: 3px solid #000; border-radius: 4px; padding: 8px; gap: 10px; ';
-    const mods = [], devOn = true, ioOn = st.rackIO !== false;
+    const mods = [], devOn = true, ioOn = st.rackIO === true;
     // arrows in the main rack's top corners close / open the side panels; the window gets narrower
     if (monOpen) mods.push({ isStack: true, mods: this.monitorPanel(X, disp, scope, leds, keys, steps, lv, show), sf: '0 0 ' + RW.mon + 'px; ' + dark }, { isGap: true });
     else if (false) mods.push({ isStack: true, sf: '0 0 46px; ' + dark + 'padding: 4px', mods: [{ isMod: true, rk: 'MONCLOSED', num: '▸', title: 'MONITOR · CLOSED', sub: '', blocks: [], body: 'display: none', hasLock: false, hasG: false, hasView: false, hasExp: false, hasFold: false,
@@ -1875,11 +1876,11 @@ class Component extends DCLogic {
     todo.forEach((body, i) => { if (zs[i] < 1) body.style.zoom = zs[i]; });
   }
   rackBar() {
-    const RW = this.rackWidths(), st = this.state, mon = st.rackMon !== false, many = st.rackMany !== false, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true }, ioF = !!st.ioFull;
+    const RW = this.rackWidths(), st = this.state, mon = st.rackMon === true, many = st.rackMany !== false, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true }, ioF = !!st.ioFull;
     const titles = ['OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'DRIVE', 'FILTER', 'ENVELOPES', 'ARPEGGIATOR', 'LFO', 'PITCH · GLIDE', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'OUTPUT', 'SCOPE', 'KEY · SCALE'];
     const B = (on) => 'background: ' + (on ? '#FFB43A' : '#2E2A20') + '; color: ' + (on ? '#1C1B19' : '#C9C2AE') + '; border: 2px solid #000; border-radius: 3px; height: 28px; padding: 0 10px; font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: .1em; cursor: pointer' + (on ? '; box-shadow: 0 0 6px #FFB43A99' : '');
     const tg = (k) => ({ lbl: { scope: 'SCOPE', keys: 'KEYS', leds: 'LEDS', seq: 'SEQ' }[k], on: !!show[k], style: B(!!show[k]), pick: () => this.setState({ rackShow: { ...show, [k]: !show[k] } }) });
-    const ioOn = st.rackIO !== false, n = 1 + (mon ? 1 : 0) + (ioOn ? 1 : 0);
+    const ioOn = st.rackIO === true, n = 1 + (mon ? 1 : 0) + (ioOn ? 1 : 0);
     const base = 40 + RW.mon + RW.dev + RW.io + 2 * 14;   // window width stays the same; closing a panel widens the rack (Geo)
     const rackW = base;   // dragging the window edge zooms the whole rack (bridge hostSize)
     window.__tfBase = base; window.__tfBW = rackW;
@@ -2234,6 +2235,10 @@ class Component extends DCLogic {
     'porta', 'vibRate', 'vibDepth', 'bend', 'lfoShape', 'lfoSync', 'lfoDiv', 'lfoRate', 'lfoDepth', 'lfoPhase', 'lfoFade', 'midLevel', 'master',
     // effects rack
     'crOn', 'crBits', 'crRate', 'crMix', 'psOn', 'psSemi', 'psFine', 'psMix', 'cbOn', 'cbFreq', 'cbFb', 'cbMix', 'rmOn', 'rmFreq', 'rmSpread', 'rmMix', 'rvOn', 'rvSize', 'rvDamp', 'rvMix', 'stOn', 'stRate', 'stRep', 'stMix', 'gtOn', 'gtRate', 'gtDepth', 'gtAtk', 'rfOn', 'rfType', 'rfCut', 'rfRes', 'cuOn', 'cuRate', 'cuDuty', 'cuMix', 'rvsOn', 'rvsLen', 'rvsFade', 'rvsMix', 'ddOn', 'ddTime', 'ddFb', 'ddTone', 'dlOn', 'dlDiv', 'dlFb', 'dlMix', 'tbOn', 'tbVowel', 'tbShift', 'tbMix', 'flOn', 'flRate', 'flFb', 'flMix', 'dcOn', 'dcDrive', 'dcSquash', 'dcMix', 'chOn', 'chRate', 'chDepth', 'chMix', 'phOn', 'phRate', 'phDepth', 'phMix', 'ottOn', 'ottDepth', 'ottTime'];
+  // noise colour, graphic EQ and arpeggiator (real DSP since the fix round of 2026-12-09)
+  PLUGIN.push('nzType', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', 'nzRetrig', 'nzKey', 'geqOn',
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => ['geq' + i, 'geqF' + i, 'geqQ' + i]),
+    'arpOn', 'arpLatch', 'arpSync', 'arpMode', 'arpRate', 'arpOct', 'arpGate', 'arpSwing', 'arpVel', 'arpRatchet', 'arpProb', 'arpSteps');
   const D = {}; for (const d of DEFS) D[d[0]] = d;
   const real = (id, n) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewV(d[4], d[5], d[7], n) : d[3] === 'b' ? (n ? 1 : 0) : n; };
   const norm = (id, r) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], Math.max(d[4], Math.min(d[5], r))) : d[3] === 'b' ? r > 0.5 : Math.round(r); };
@@ -2268,7 +2273,7 @@ class Component extends DCLogic {
     const w = Math.round((window.__tfBW || BW0) * z), hz = Math.round(h * z), key = w + 'x' + hz;
     if (h > 0 && key !== lastSize) { lastSize = key; lastZoom = z; call('setSize', w, hz, z); }
   }
-  let sentOrder = '';
+  let sentOrder = '', sentArp = '';
   const sent = {}; let fromHost = false, lastZoom = null, lastT = -1, ready = false;
   const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b));
 
@@ -2280,6 +2285,9 @@ class Component extends DCLogic {
     fitWindow(c);
     const ord = (c.state.fxOrder || []).join(',');
     if (ord && ord !== sentOrder) { sentOrder = ord; call('setFxOrder', c.state.fxOrder); }
+    // arpeggiator step grid (on/off + accents) -> the plugin's arp
+    const ap = (c.state.arpPat || []).map((x) => (x ? 1 : 0)), aa = (c.state.arpAcc || []).map((x) => (x ? 1 : 0)), ak = ap.join('') + '|' + aa.join('');
+    if (ap.length && ak !== sentArp) { sentArp = ak; call('setArp', ap, aa); }
     // TRIGGER NOTE in the design plays a real note at the scale's root (C2 + key)
     const t = c.state.t;
     if (t >= 0 && lastT < 0) { const key = 36 + (c.state.v.key || 0); call('note', 1, key, 0.8); setTimeout(() => call('note', 0, key, 0), c.gate()); }
@@ -2316,7 +2324,7 @@ class Component extends DCLogic {
       // dragging the window edge zooms the whole page (racks, displays, knobs, text, faders) to the new width (Geo)
       const fw = window.__tfBase || (window.__tfBW || BW0), z = Math.max(0.3, Math.min(1.5, w / fw));
       fromHost = true; lastZoom = z; wantZ = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
-    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && Array.isArray(r.fxOrder) && r.fxOrder.length === (c.state.fxOrder || []).length) { sentOrder = r.fxOrder.join(','); c.noHist = true; c.setState({ fxOrder: r.fxOrder }); c.noHist = false; } if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
+    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && Array.isArray(r.arpPat) && r.arpPat.length === 16 && Array.isArray(r.arpAcc)) { sentArp = r.arpPat.join('') + '|' + r.arpAcc.join(''); c.noHist = true; c.setState({ arpPat: r.arpPat.map(Number), arpAcc: r.arpAcc.map(Number) }); c.noHist = false; } if (r && Array.isArray(r.fxOrder) && r.fxOrder.length === (c.state.fxOrder || []).length) { sentOrder = r.fxOrder.join(','); c.noHist = true; c.setState({ fxOrder: r.fxOrder }); c.noHist = false; } if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
     if (document.fonts) document.fonts.ready.then(() => { if (ready) { lastSize = ''; fitWindow(c); } });
   } else ready = true;
 })();
@@ -3601,8 +3609,8 @@ class Component extends DCLogic {
     for (const id in P) { if (id === 'amp' || id === 'filt' || typeof P[id] === 'object' || id === 'name' || id === 'cat' || id === 'sub') continue; const n = norm(id, P[id]); if (n !== undefined) v[id] = n; }
     for (const id of ['master', 'ceiling', 'trim', 'limiter']) v[id] = c.state.v[id];   // never touch output safety
     const A = P.amp, F = P.filt;
-    const amp = { ...c.state.amp, dl: eP('dl', A.dl || 0), at: eP('at', clamp(A.at, 0, 2000)), ho: eP('ho', 0), de: eP('de', clamp(A.de, 1, 4000)), su: clamp(A.su, 0, 1), re: eP('re', clamp(A.re, 1, 30000)), ac: A.ac, dc: A.dc, rc: A.rc, vel: clamp(A.vel, 0, 1), legato: A.legato != null ? A.legato : c.state.amp.legato };
-    const filt = { ...c.state.filt, at: eP('at', clamp(F.at, 0, 2000)), de: eP('de', clamp(F.de, 1, 4000)), su: clamp(F.su, 0, 1), re: eP('re', clamp(F.re, 1, 30000)) };
+    const amp = { ...c.state.amp, dl: eP('dl', A.dl || 0), at: eP('at', clamp(A.at, 0, 2000)), ho: eP('ho', 0), de: eP('de', clamp(A.de, 1, 4000)), su: clamp(A.su, 0, 1), re: eP('re', clamp(A.re, 1, 25000)), ac: A.ac, dc: A.dc, rc: A.rc, vel: clamp(A.vel, 0, 1), legato: A.legato != null ? A.legato : c.state.amp.legato };
+    const filt = { ...c.state.filt, at: eP('at', clamp(F.at, 0, 2000)), de: eP('de', clamp(F.de, 1, 4000)), su: clamp(F.su, 0, 1), re: eP('re', clamp(F.re, 1, 25000)) };
     const up = { v, amp, filt, toast: 'INSTRUMENT · ' + P.name };
     if (P.arpOn) { up.arpPat = c.state.arpPat.map(() => (R() < 0.75 ? 1 : 0)); up.arpAcc = c.state.arpAcc.map(() => (R() < 0.25 ? 1 : 0)); }
     if (P.fx === undefined && c.state.winOff && c.state.winOff.EFFECTS && FX.some((k) => P[k + 'On'])) up.winOff = { ...c.state.winOff, EFFECTS: false };

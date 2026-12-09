@@ -1002,7 +1002,7 @@ const DEFS = [
   ['scFreeze', 'Freeze', 'scope', 'b', 0, 1, 0], ['scSync', 'Trig sync', 'scope', 'b', 0, 1, 1], ['scHarm', 'Harmonics', 'scope', 'b', 0, 1, 1], ['scVec', 'Vector', 'scope', 'b', 0, 1, 1],
   ['scTime', 'Time', 'scope', 'f', 1, 8, 2, -1, ' cyc'], ['scGain', 'Gain', 'scope', 'f', 0.25, 4, 1, 1, 'x'], ['scGlow', 'Persist', 'scope', 'f', 0, 100, 50, -1, ' %'], ['scInt', 'Intensity', 'scope', 'f', 20, 100, 90, -1, ' %'],
 ];
-const ENV_R = { dl: [0, 1000, 150], at: [0, 2000, 150], ho: [0, 1000, 150], de: [1, 4000, 400], re: [1, 30000, 600], vel: [0, 100, -1] };
+const ENV_R = { dl: [0, 1000, 150], at: [0, 2000, 150], ho: [0, 1000, 150], de: [1, 4000, 400], re: [1, 25000, 600], vel: [0, 100, -1] };
 function skewP(mn, mx, c, v) { const f = (v - mn) / (mx - mn); if (c < 0 || f <= 0) return f; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return Math.exp(k * Math.log(f)); }
 function skewV(mn, mx, c, p) { if (c < 0 || p <= 0) return mn + (mx - mn) * p; const k = Math.log(0.5) / Math.log((c - mn) / (mx - mn)); return mn + (mx - mn) * Math.exp(Math.log(p) / k); }
 const eV = (k, p) => skewV(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], p), eP = (k, v) => skewP(ENV_R[k][0], ENV_R[k][1], ENV_R[k][2], v);
@@ -1109,7 +1109,7 @@ const BANKS = ['My Sounds', 'Custom Collection', 'Imported'];
 const LIB_KEY = 'tofalos.presets.v1';
 const RSEC = { 'OSC A': ['osc'], 'A / B MIX': ['mix'], 'OSC B': ['oscb'], NOISE: ['noise'], SUB: ['sub'], 'PITCH · GLIDE': ['pitch'], DRIVE: ['drive'], FILTER: ['filter'], ARPEGGIATOR: ['arp'], LFO: ['lfo'], EFFECTS: ['fx'], 'GRAPHIC EQ': ['geq'], OUTPUT: ['out', 'out2'], LEVELS: ['meter'], SCOPE: ['scope'], 'KEY · SCALE': ['keys'] };
 // never randomized: output safety (master, ceiling, trim, limiter) and the unused 3-band EQ
-const RSKIP = new Set(['master', 'ceiling', 'trim', 'limiter', 'eqLow', 'eqMid', 'eqHigh']);
+const RSKIP = new Set(['master', 'ceiling', 'trim', 'limiter', 'eqLow', 'eqMid', 'eqHigh', 'arpOn', 'geqOn']);   // ARP and GRAPHIC EQ stay on (Geo)
 const HIST = ['v', 'amp', 'filt', 'arpPat', 'arpAcc', 'fxOrder', 'xy', 'preset'];
 function presetV(set) {
   const v = {};

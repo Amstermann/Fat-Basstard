@@ -30,6 +30,10 @@
     'porta', 'vibRate', 'vibDepth', 'bend', 'lfoShape', 'lfoSync', 'lfoDiv', 'lfoRate', 'lfoDepth', 'lfoPhase', 'lfoFade', 'midLevel', 'master',
     // effects rack
     'crOn', 'crBits', 'crRate', 'crMix', 'psOn', 'psSemi', 'psFine', 'psMix', 'cbOn', 'cbFreq', 'cbFb', 'cbMix', 'rmOn', 'rmFreq', 'rmSpread', 'rmMix', 'rvOn', 'rvSize', 'rvDamp', 'rvMix', 'stOn', 'stRate', 'stRep', 'stMix', 'gtOn', 'gtRate', 'gtDepth', 'gtAtk', 'rfOn', 'rfType', 'rfCut', 'rfRes', 'cuOn', 'cuRate', 'cuDuty', 'cuMix', 'rvsOn', 'rvsLen', 'rvsFade', 'rvsMix', 'ddOn', 'ddTime', 'ddFb', 'ddTone', 'dlOn', 'dlDiv', 'dlFb', 'dlMix', 'tbOn', 'tbVowel', 'tbShift', 'tbMix', 'flOn', 'flRate', 'flFb', 'flMix', 'dcOn', 'dcDrive', 'dcSquash', 'dcMix', 'chOn', 'chRate', 'chDepth', 'chMix', 'phOn', 'phRate', 'phDepth', 'phMix', 'ottOn', 'ottDepth', 'ottTime'];
+  // noise colour, graphic EQ and arpeggiator (real DSP since the fix round of 2026-12-09)
+  PLUGIN.push('nzType', 'nzColor', 'nzHp', 'nzLp', 'nzWidth', 'nzDecay', 'nzSH', 'nzEnv', 'nzRetrig', 'nzKey', 'geqOn',
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => ['geq' + i, 'geqF' + i, 'geqQ' + i]),
+    'arpOn', 'arpLatch', 'arpSync', 'arpMode', 'arpRate', 'arpOct', 'arpGate', 'arpSwing', 'arpVel', 'arpRatchet', 'arpProb', 'arpSteps');
   const D = {}; for (const d of DEFS) D[d[0]] = d;
   const real = (id, n) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewV(d[4], d[5], d[7], n) : d[3] === 'b' ? (n ? 1 : 0) : n; };
   const norm = (id, r) => { const d = D[id]; return d[3] === 'f' || d[3] === 'k' ? skewP(d[4], d[5], d[7], Math.max(d[4], Math.min(d[5], r))) : d[3] === 'b' ? r > 0.5 : Math.round(r); };
@@ -64,7 +68,7 @@
     const w = Math.round(BW * z), hz = Math.round(h * z), key = w + 'x' + hz;
     if (h > 0 && key !== lastSize) { lastSize = key; lastZoom = z; call('setSize', w, hz, z); }
   }
-  let sentOrder = '';
+  let sentOrder = '', sentArp = '';
   const sent = {}; let fromHost = false, lastZoom = null, lastT = -1, ready = false;
   const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b));
 
@@ -76,6 +80,9 @@
     fitWindow(c);
     const ord = (c.state.fxOrder || []).join(',');
     if (ord && ord !== sentOrder) { sentOrder = ord; call('setFxOrder', c.state.fxOrder); }
+    // arpeggiator step grid (on/off + accents) -> the plugin's arp
+    const ap = (c.state.arpPat || []).map((x) => (x ? 1 : 0)), aa = (c.state.arpAcc || []).map((x) => (x ? 1 : 0)), ak = ap.join('') + '|' + aa.join('');
+    if (ap.length && ak !== sentArp) { sentArp = ak; call('setArp', ap, aa); }
     // TRIGGER NOTE in the design plays a real note at the scale's root (C2 + key)
     const t = c.state.t;
     if (t >= 0 && lastT < 0) { const key = 36 + (c.state.v.key || 0); call('note', 1, key, 0.8); setTimeout(() => call('note', 0, key, 0), c.gate()); }
@@ -112,7 +119,7 @@
       // dragging the window edge zooms the whole page (racks, displays, knobs, text, faders) to the new width (Geo)
       const fw = window.__tfBase || BW, z = Math.max(0.3, Math.min(1.5, w / fw));
       fromHost = true; lastZoom = z; wantZ = z; c.setState({ uiSize: z }); queueMicrotask(() => { fromHost = false; }); });
-    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && Array.isArray(r.fxOrder) && r.fxOrder.length === (c.state.fxOrder || []).length) { sentOrder = r.fxOrder.join(','); c.noHist = true; c.setState({ fxOrder: r.fxOrder }); c.noHist = false; } if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
+    call('ready').then((r) => { if (r && r.params) applyFromPlugin(c, r.params); if (r && Array.isArray(r.arpPat) && r.arpPat.length === 16 && Array.isArray(r.arpAcc)) { sentArp = r.arpPat.join('') + '|' + r.arpAcc.join(''); c.noHist = true; c.setState({ arpPat: r.arpPat.map(Number), arpAcc: r.arpAcc.map(Number) }); c.noHist = false; } if (r && Array.isArray(r.fxOrder) && r.fxOrder.length === (c.state.fxOrder || []).length) { sentOrder = r.fxOrder.join(','); c.noHist = true; c.setState({ fxOrder: r.fxOrder }); c.noHist = false; } if (r && r.scale) { lastZoom = r.scale; c.setState({ uiSize: r.scale }); } ready = true; fitWindow(c); });
     if (document.fonts) document.fonts.ready.then(() => { if (ready) { lastSize = ''; fitWindow(c); } });
   } else ready = true;
 })();

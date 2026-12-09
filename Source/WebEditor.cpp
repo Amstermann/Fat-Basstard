@@ -61,6 +61,7 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
             o->setProperty("params", allParams());
             o->setProperty("scale", (double)proc.uiScale.load());
             { juce::Array<juce::var> ord; for (const auto& k : proc.getFxOrder()) ord.add(k); o->setProperty("fxOrder", ord); }
+            o->setProperty("arpPat", proc.getArpPattern(false)); o->setProperty("arpAcc", proc.getArpPattern(true));
             pageReady = true; if (argsHeld) { argsHeld = false; restoreWebViewArgs(); }
             done(juce::var(o.get()));
         })
@@ -89,6 +90,10 @@ TofalosWebEditor::TofalosWebEditor(TofalosProcessor& p) : AudioProcessorEditor(p
         })
         .withNativeFunction("setFxOrder", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
             if (!args.isEmpty() && args[0].isArray()) { juce::StringArray k; for (const auto& v : *args[0].getArray()) k.add(v.toString()); proc.setFxOrder(k); }
+            done({});
+        })
+        .withNativeFunction("setArp", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
+            if (args.size() >= 2) proc.setArpPattern(args[0], args[1]);
             done({});
         })
         .withNativeFunction("visOut", [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done) {
