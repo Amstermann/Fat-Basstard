@@ -1610,7 +1610,7 @@ class Component extends DCLogic {
   rackWidths() { return { mon: 380, dev: 860, io: 270 }; }
   rackUnits(units, X) {
     const RW = this.rackWidths(), st = this.state, monOpen = st.rackMon === true, DW = 300, show = st.rackShow || { scope: true, keys: true, leds: true, seq: true };
-    const views = st.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, wOff = st.winOff || {};
+    const views = st.rackView || {}, wOff = st.winOff || {};
     const all = []; for (const u of units) for (const m of u.mods) { if (m.isMod) all.push(m); else if (m.isStack) all.push(...m.mods); }
     const byT = Object.fromEntries(all.map((m) => [m.title, m]));
     const ORDER = this.rackOrder(['INSTRUMENT', 'OSC A', 'A / B MIX', 'OSC B', 'NOISE', 'SUB', 'PITCH · GLIDE', 'DRIVE', 'FILTER', 'ENVELOPES', 'LFO', 'ARPEGGIATOR', 'EFFECTS', 'GRAPHIC EQ', 'FX X/Y PADS', 'SCOPE', 'LEVELS', 'OUTPUT', 'KEY · SCALE', 'VISUAL']);
@@ -1686,7 +1686,7 @@ class Component extends DCLogic {
       all.push(byT.INSTRUMENT); }
     this.rackMods = all;
     const device = (m) => {
-      const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || (moved ? 'compact' : 'graph'), sw = { ...viewSw(m, v), rv: v };
+      const t = m.title, moved = !monOpen && !!FROM[t], v = views[t] || 'graph', sw = { ...viewSw(m, v), rv: v };
       // keep the window's own BASIC / FULL view in step with the rack view (one flip, after this render)
       if (v !== 'graph' && m.viewFlip && (v === 'full') !== !!m.full) queueMicrotask(() => m.viewFlip());
       // GRAPH: INSTRUMENT and VISUAL look like every other device (name + switch left, display in the centre column)
@@ -1832,7 +1832,7 @@ class Component extends DCLogic {
   }
   // one device's view; FULL / COMPACT also switch the window's own BASIC / FULL view. KEEP MANY OPEN off: the others go to GRAPH
   setRackView(m, v) {
-    const cur = this.state.rackView || { 'OSC A': 'compact', 'FILTER': 'compact', 'ENVELOPES': 'compact' }, many = this.state.rackMany !== false;
+    const cur = this.state.rackView || {}, many = this.state.rackMany !== false;
     const next = many || v === 'graph' ? { ...cur, [m.title]: v } : { [m.title]: v };
     if (!many && v !== 'graph') for (const t in cur) if (t !== m.title) next[t] = 'graph';
     this.setState({ rackView: next });
