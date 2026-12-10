@@ -1,0 +1,53 @@
+name: Build Fat Basstard VST3
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build the web UI page
+        run: python tools/build_ui.py && python tools/build_ui.py rack
+
+      - name: WebView2 SDK (Windows)
+        if: runner.os == 'Windows'
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.1901.177 -OutputDirectory "$(cygpath -m "$GITHUB_WORKSPACE")/nuget"
+
+      - name: Configure
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then EXTRA="-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$(cygpath -m "$GITHUB_WORKSPACE")/nuget"; fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOFALOS_GALLERY=OFF $EXTRA
+
+      - name: Build
+        run: cmake --build build --config Release --target Tofalos_VST3 TofalosRack_VST3 EngineTest
+
+      - name: Engine tests
+        run: |
+          if [ -f build/Release/EngineTest.exe ]; then build/Release/EngineTest.exe; else build/EngineTest; fi
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: FatBasstard-VST3-${{ runner.os }}
+          path: build/Tofalos_artefacts/Release/VST3/
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: FatBasstardRack-VST3-${{ runner.os }}
+          path: build/TofalosRack_artefacts/Release/VST3/
